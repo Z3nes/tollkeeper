@@ -13,6 +13,7 @@ import {randomUUID} from 'node:crypto';
 import {PROJECT} from '../src/config.ts';
 import {SafeError} from '../src/security.ts';
 import {initializeProcessWatch,startProcessWatch} from '../src/native/process-watch.ts';
+import {hostPowerShellEnv} from '../src/native/watcher-temp.ts';
 import {removeTree} from '../src/native/manifest.ts';
 
 const code=(c:string)=>(e:unknown)=>e instanceof SafeError&&e.code===c;
@@ -68,19 +69,7 @@ for(const startupDelayMs of [0,2400])test('C3-A: operational watcher observes th
       const win=process.env.SystemRoot??'C:\\Windows',nonce=randomUUID(),stopFile=path.join(scratch,nonce+'.stop'),quote=(s:string)=>"'"+s.replaceAll("'","''")+"'";
       observer=await initializeProcessWatch({executable:path.join(win,'System32/WindowsPowerShell/v1.0/powershell.exe'),
         args:['-NoLogo','-NoProfile','-NonInteractive','-InputFormat','None','-Command',`[System.Threading.Thread]::Sleep(${startupDelayMs}); & ${quote(script)} -RootPid ${process.pid} -StopFile ${quote(stopFile)} -MaxSeconds 40 -ProtocolNonce ${quote(nonce)}`],
-        cwd:scratch,env:{
-          SystemRoot:win,WINDIR:win,
-          SystemDrive:process.env.SystemDrive??win.slice(0,2),
-          ComSpec:process.env.ComSpec??path.join(win,'System32','cmd.exe'),
-          PATH:path.join(win,'System32'),
-          PATHEXT:process.env.PATHEXT??'.COM;.EXE;.BAT;.CMD',
-          PSModulePath:path.join(win,'System32','WindowsPowerShell','v1.0','Modules'),
-          ...(process.env.USERPROFILE?{USERPROFILE:process.env.USERPROFILE}:{}),
-          ...(process.env.APPDATA?{APPDATA:process.env.APPDATA}:{}),
-          ...(process.env.LOCALAPPDATA?{LOCALAPPDATA:process.env.LOCALAPPDATA}:{}),
-          ...(process.env.ProgramFiles?{ProgramFiles:process.env.ProgramFiles}:{}),
-          TEMP:path.join(scratch,'temp'),TMP:path.join(scratch,'temp'),
-        },signal:t.signal},
+        cwd:scratch,env:hostPowerShellEnv({TEMP:path.join(scratch,'temp'),TMP:path.join(scratch,'temp')}),signal:t.signal},
         {nonce,stopFile,rootPid:process.pid,initializationMs:30000,timeoutMs:45000});
     }else observer=await startProcessWatch({script,scratch,signal:t.signal,timeoutMs:30000});
     const mark=observer.spawnMark(); // C3-A review R-F1: taken before the spawn, as session.ts does

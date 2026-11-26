@@ -11,7 +11,7 @@ import {randomUUID} from 'node:crypto';
 import {SafeError,assertUnlinked} from '../security.ts';
 import {startNativeProcess} from './process.ts';
 import type {NativeProcessOptions} from './process.ts';
-import {HostWatcherTemp} from './watcher-temp.ts';
+import {HostWatcherTemp,hostPowerShellEnv} from './watcher-temp.ts';
 
 export interface ProcessIdentity {pid:number;createdFileTime:string;}
 export interface WatchedProcess extends ProcessIdentity {
@@ -51,19 +51,7 @@ export async function startProcessWatch(o:WatchOptions):Promise<ProcessWatch> {
     watch=await initializeProcessWatch({executable:path.join(win,'System32','WindowsPowerShell','v1.0','powershell.exe'),
       args:['-NoLogo','-NoProfile','-NonInteractive','-InputFormat','None','-File',lease.script,'-RootPid',String(process.pid),'-StopFile',lease.stopFile,
         '-MaxSeconds',String(Math.ceil(o.timeoutMs/1000)+60),'-ProtocolNonce',nonce,'-HostTempRoot',lease.root],
-      cwd:lease.root,env:{
-        SystemRoot:win,WINDIR:win,
-        SystemDrive:process.env.SystemDrive??win.slice(0,2),
-        ComSpec:process.env.ComSpec??path.join(win,'System32','cmd.exe'),
-        PATH:path.join(win,'System32'),
-        PATHEXT:process.env.PATHEXT??'.COM;.EXE;.BAT;.CMD',
-        PSModulePath:path.join(win,'System32','WindowsPowerShell','v1.0','Modules'),
-        ...(process.env.USERPROFILE?{USERPROFILE:process.env.USERPROFILE}:{}),
-        ...(process.env.APPDATA?{APPDATA:process.env.APPDATA}:{}),
-        ...(process.env.LOCALAPPDATA?{LOCALAPPDATA:process.env.LOCALAPPDATA}:{}),
-        ...(process.env.ProgramFiles?{ProgramFiles:process.env.ProgramFiles}:{}),
-        TEMP:lease.temp,TMP:lease.temp,
-      },
+      cwd:lease.root,env:hostPowerShellEnv({TEMP:lease.temp,TMP:lease.temp}),
       signal:o.signal}, {nonce,stopFile:lease.stopFile,rootPid:process.pid,initializationMs:o.initializationMs??30000,timeoutMs:o.timeoutMs+60000});
     lease.assertIntact();
     const initialized=watch;

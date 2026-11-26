@@ -93,17 +93,12 @@ while($pending.Count) {
 }
 [Console]::Out.WriteLine('HOST_WATCH_TEMP_OK')
 `;
-function hostPowerShellEnv(win:string,extra:Record<string,string>={}):NodeJS.ProcessEnv {
-  const env:NodeJS.ProcessEnv={
-    SystemRoot:win,WINDIR:win,
-    SystemDrive:process.env.SystemDrive??win.slice(0,2),
-    ComSpec:process.env.ComSpec??path.join(win,'System32','cmd.exe'),
-    PATH:path.join(win,'System32'),
-    PATHEXT:process.env.PATHEXT??'.COM;.EXE;.BAT;.CMD',
-    PSModulePath:path.join(win,'System32','WindowsPowerShell','v1.0','Modules'),
-  };
-  for(const k of ['USERPROFILE','APPDATA','LOCALAPPDATA','TEMP','TMP','ProgramFiles','ProgramData'] as const){
-    if(process.env[k])env[k]=process.env[k];
+export function hostPowerShellEnv(extra:Record<string,string>={}):NodeJS.ProcessEnv {
+  const skip=new Set(Object.keys(extra).map(k=>k.toUpperCase()));
+  const env:NodeJS.ProcessEnv={};
+  for(const [k,v] of Object.entries(process.env)){
+    if(v===undefined||skip.has(k.toUpperCase()))continue;
+    env[k]=v;
   }
   return {...env,...extra};
 }
@@ -114,7 +109,7 @@ function windowsAcl(root:string,create:boolean):void {
     const output=execFileSync(path.join(win,'System32/WindowsPowerShell/v1.0/powershell.exe'),
       ['-NoLogo','-NoProfile','-NonInteractive','-InputFormat','None','-EncodedCommand',Buffer.from(aclScript,'utf16le').toString('base64')],
       {encoding:'utf8',timeout:15000,maxBuffer:65536,windowsHide:true,
-        env:hostPowerShellEnv(win,{TOLLKEEPER_ACL_SPEC:JSON.stringify({root,create})}),stdio:['ignore','pipe','pipe']});
+        env:hostPowerShellEnv({TOLLKEEPER_ACL_SPEC:JSON.stringify({root,create})}),stdio:['ignore','pipe','pipe']});
     if(output.trim()!=='HOST_WATCH_TEMP_OK')fail('PROCESS_WATCH_TEMP_ACL');
   }catch{fail('PROCESS_WATCH_TEMP_ACL');}
 }
