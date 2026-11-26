@@ -92,7 +92,11 @@ while($pending.Count) {
     $_.IdentityReference.Value+':'+[string]$_.AccessControlType+':'+[int]$_.FileSystemRights
   } | Sort-Object)
   $wanted=@('S-1-15-2-1:Deny:2032127','S-1-15-2-2:Deny:2032127','S-1-3-4:Allow:131072','S-1-5-18:Allow:2032127',($sid+':Allow:2032127')) | Sort-Object
-  if(($keys -join '|') -cne ($wanted -join '|')) { throw ('ARTIFACT_ACL:'+[IO.Path]::GetFileName($p)+':'+($keys -join '|')) }
+  $compilerAcl=if($tokenOwner -cne $sid -and $p.StartsWith([IO.Path]::Combine([string]$spec.root,'temp')+'\', [StringComparison]::OrdinalIgnoreCase)){
+    @($sid+':Deny:65536',$tokenOwner+':Allow:2032127') | Sort-Object
+  }else{@()}
+  $joined=$keys -join '|'
+  if($joined -cne ($wanted -join '|') -and (-not $compilerAcl.Count -or $joined -cne ($compilerAcl -join '|'))) { throw ('ARTIFACT_ACL:'+[IO.Path]::GetFileName($p)+':'+$joined) }
   if($isDir) { foreach($entry in [IO.Directory]::EnumerateFileSystemEntries($p)) { $pending.Enqueue($entry) } }
 }
 [Console]::Out.WriteLine('HOST_WATCH_TEMP_OK')
