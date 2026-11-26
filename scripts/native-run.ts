@@ -792,7 +792,7 @@ async function workflow(run:string,live:boolean,signal:AbortSignal):Promise<RunW
       for(const round of result?.rounds??[]){
         report.protectedFilesTouched.push(...round.verification?.protectedFilesTouched??[]);
         if(round.review){
-          report.readOnlyChecks.push({role:'reviewer',provider:round.reviewSession?.provider??rp??'codex',workspaceUnchanged:round.review.workspaceUnchanged});
+          report.readOnlyChecks.push({role:'reviewer',provider:live?(round.reviewSession?.provider??rp??'codex'):'scripted',workspaceUnchanged:round.review.workspaceUnchanged});
         }
       }
       if(demo||acceptedTasks===0&&verification){report.hostVerification=hostVerification;report.reviewerVerdict=reviewerVerdict;}
