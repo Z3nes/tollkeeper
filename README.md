@@ -8,6 +8,16 @@
 
 ---
 
+## Screenshots
+
+### New Task Dashboard
+![Tollkeeper Local Dashboard — New Task screen with demo project shortcut](docs/images/new-task.png)
+
+### Cross-Provider Role Selection (CEO / Worker / Reviewer)
+![Tollkeeper CEO, Worker, and Reviewer provider, model, and effort selectors](docs/images/providers.png)
+
+---
+
 ## Why Tollkeeper?
 
 Single-agent CLIs and in-tool multi-agent modes usually share one provider, one quota bucket, and direct write access to your working repository. Tollkeeper separates **planning**, **implementation**, **review**, and **host gatekeeping**:

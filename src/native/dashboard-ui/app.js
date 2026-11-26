@@ -137,8 +137,8 @@ function outcomeBadgeClass(outcome) {
 function modeLabel(mode) {
   if (mode === 'live') return tr("ui.1");
   if (mode === 'baseline-only') return tr("ui.2");
-  if (mode === 'scripted') return 'prova';
-  if (mode === 'overnight') return 'gece';
+  if (mode === 'scripted') return tr("ui.modeScripted", "dry run");
+  if (mode === 'overnight') return tr("ui.modeOvernight", "overnight");
   return mode || '-';
 }
 
@@ -619,7 +619,7 @@ function renderLiveRun(run) {
   const badge = $('live-status-badge');
   badge.textContent = run.status;
   badge.className = `badge ${outcomeBadgeClass(run.status)}`;
-  $('live-mode-label').textContent = `${run.kind === 'overnight' ? tr("ui.29") : tr("ui.30")} · mod: ${modeLabel(run.mode)}${run.ue5BuildMode === 'host-build' ? ' · host-build' : run.ue5HostBuild ? tr("ui.31") : ''}${run.outcomeCode ? ` · ${run.outcomeCode}` : ''}`;
+  $('live-mode-label').textContent = `${run.kind === 'overnight' ? tr("ui.29") : tr("ui.30")} · ${tr("ui.modePrefix", "mode")}: ${modeLabel(run.mode)}${run.ue5BuildMode === 'host-build' ? ' · host-build' : run.ue5HostBuild ? tr("ui.31") : ''}${run.outcomeCode ? ` · ${run.outcomeCode}` : ''}`;
 
   $('live-role').textContent = run.currentRole || '-';
   $('live-provider').textContent = run.currentProvider || '-';

@@ -8,6 +8,16 @@
 
 ---
 
+## Ekran Görüntüleri
+
+### Yeni Görev Paneli
+![Tollkeeper Yerel Panel — Demo proje kısayolu ile Yeni Görev ekranı](docs/images/new-task.png)
+
+### Sağlayıcılar Arası Rol Seçimi (CEO / Worker / Reviewer)
+![Tollkeeper CEO, Worker ve Reviewer sağlayıcı, model ve efor seçicileri](docs/images/providers.png)
+
+---
+
 ## Neden Tollkeeper?
 
 Tek ajanlı araçlar veya araç içi çoklu ajan modları genellikle tek bir sağlayıcıyı, tek bir kota havuzunu ve özgün deponuza doğrudan yazma iznini paylaşır. Tollkeeper **planlama**, **uygulama**, **inceleme** ve **Host doğrulamasını** ayırır:

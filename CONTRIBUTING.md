@@ -26,6 +26,8 @@ npm test
 
 > **Important:** Do not run MXC sandbox conformance tests (`scripts/native-sandbox-conformance.ts`) from inside an agent sandbox — nested Windows AppContainers fail with `0xc0000142` (`STATUS_DLL_INIT_FAILED`). Run MXC tests from a normal Windows PowerShell terminal.
 
+To regenerate dashboard release screenshots (requires Microsoft Edge installed; run from a normal Windows PowerShell terminal): `node tools/capture-screenshots.mjs`.
+
 ## Adding a Language (i18n)
 
 1. Copy `src/i18n/en.json` to `src/i18n/<locale>.json` (for example, `de.json`).
