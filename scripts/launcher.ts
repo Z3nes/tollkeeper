@@ -1235,9 +1235,17 @@ async function handleOvernightReport(prompter: Prompter, style: Style): Promise<
 export async function main(): Promise<void> {
   ensureUtf8Console();
   const { PRODUCT_NAME } = await import('../src/brand.ts');
-  const { saveConfigLanguage } = await import('../src/config.ts');
+  const { configFilePath, saveConfigLanguage } = await import('../src/config.ts');
   const { getActiveLocale, initI18n, parseLangFromArgv, t } = await import('../src/i18n/index.ts');
-  initI18n({ cliLang: parseLangFromArgv(process.argv.slice(2)) });
+  let configLanguage: string | null = null;
+  try {
+    const cfgFile = configFilePath(PROJECT);
+    if (fs.existsSync(cfgFile)) {
+      const raw = JSON.parse(fs.readFileSync(cfgFile, 'utf8')) as { language?: unknown };
+      if (typeof raw?.language === 'string') configLanguage = raw.language;
+    }
+  } catch { /* ignore unreadable config */ }
+  initI18n({ cliLang: parseLangFromArgv(process.argv.slice(2)), configLanguage });
   const style = createStyle(detectColorSupport());
   const prompter = new Prompter();
 
@@ -1275,7 +1283,7 @@ export async function main(): Promise<void> {
         else if (choice === '6') {
           const next = currentLocale === 'en' ? 'tr' : 'en';
           saveConfigLanguage(PROJECT, next);
-          initI18n({ configLanguage: next });
+          initI18n({ cliLang: null, configLanguage: next });
           console.log(style.green(t('dashboard.settings.languageSaved')));
         }
         else if (choice === '7' || choice.toLowerCase() === 'q') {

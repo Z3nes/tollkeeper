@@ -18,7 +18,7 @@ import {
   t,
 } from '../src/i18n/index.ts';
 import { runInit } from '../src/init.ts';
-import { loadConfig } from '../src/config.ts';
+import { loadConfig, saveConfigLanguage } from '../src/config.ts';
 import { formatDoctorReport, runNativeDoctor } from '../src/native/doctor.ts';
 import { startDashboardServer } from '../src/native/dashboard.ts';
 import { PROJECT } from '../src/config.ts';
@@ -240,4 +240,65 @@ test('no stray ASCII-only Turkish UI tokens (etkilenmedi, modelsiz) exist in str
     }
   }
   assert.deepEqual(hits, []);
+});
+
+test('saveConfigLanguage creates tollkeeper.config.json on a fresh clone and preserves existing keys on update', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-lang-persist-'));
+  const cfgPath = path.join(tmp, 'tollkeeper.config.json');
+  try {
+    // 1. Fresh clone: tollkeeper.config.json does not exist yet
+    assert.equal(fs.existsSync(cfgPath), false);
+    saveConfigLanguage(tmp, 'tr');
+    assert.equal(fs.existsSync(cfgPath), true);
+
+    const created = loadConfig(tmp);
+    assert.equal(created.language, 'tr');
+    assert.equal(created.schemaVersion, 1);
+
+    // 2. Existing config with custom keys must never be overwritten except language
+    const existingRaw = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as Record<string, unknown>;
+    existingRaw.projects = ['C:/Work/SampleApp'];
+    existingRaw.hostBuildTimeoutMs = 45000;
+    (existingRaw.executables as Record<string, string>).codex = 'C:/Custom/codex.exe';
+    fs.writeFileSync(cfgPath, JSON.stringify(existingRaw, null, 2) + '\n', 'utf8');
+
+    saveConfigLanguage(tmp, 'en');
+    const updated = loadConfig(tmp);
+    assert.equal(updated.language, 'en');
+    assert.deepEqual(updated.projects, ['C:/Work/SampleApp']);
+    assert.equal(updated.hostBuildTimeoutMs, 45000);
+    assert.equal(updated.executables.codex, 'C:/Custom/codex.exe');
+
+    // 3. Invalid language is rejected without mutating the file
+    assert.throws(() => saveConfigLanguage(tmp, 'fr' as any), { code: 'CONFIG_INVALID' });
+    assert.equal(loadConfig(tmp).language, 'en');
+
+    // 4. Tray-style token auth POST /api/settings/language works on a fresh clone without config
+    const trayTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-tray-lang-'));
+    const srv = await startDashboardServer({ projectRoot: trayTmp });
+    try {
+      const origin = `http://127.0.0.1:${srv.port}`;
+      assert.equal(fs.existsSync(path.join(trayTmp, 'tollkeeper.config.json')), false);
+      const res = await fetch(`${origin}/api/settings/language`, {
+        method: 'POST',
+        headers: {
+          'X-Dashboard-Token': srv.token,
+          Origin: origin,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ language: 'tr' }),
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json() as { ok: boolean; locale: string; setting: string };
+      assert.equal(body.ok, true);
+      assert.equal(body.locale, 'tr');
+      assert.equal(body.setting, 'tr');
+      assert.equal(loadConfig(trayTmp).language, 'tr');
+    } finally {
+      await srv.close();
+      fs.rmSync(trayTmp, { recursive: true, force: true });
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

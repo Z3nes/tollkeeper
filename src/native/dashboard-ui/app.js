@@ -35,6 +35,12 @@ function applyI18nCatalog() {
       el.setAttribute('placeholder', tr(key, el.getAttribute('placeholder') || ''));
     }
   });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-title');
+    if (key && I18N_STATE.catalog[key]) {
+      el.setAttribute('title', tr(key, el.getAttribute('title') || ''));
+    }
+  });
   const sel = $('setting-language');
   if (sel && I18N_STATE.setting) {
     sel.value = I18N_STATE.setting;
@@ -229,12 +235,18 @@ let projectValidateTimer = null;
 let enabledModelsByProvider = {};
 let editingQueueItem = null;
 
+function makeAutoOptionHtml() {
+  const label = esc(tr('html.common.auto', 'auto'));
+  const tip = esc(tr('html.common.autoTooltip', 'Tollkeeper picks the best available option'));
+  return `<option value="auto" data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="${tip}">${label}</option>`;
+}
+
 function populateEffortSelect(role) {
   const prov = $(`nt-${role}`).value;
   const modelId = $(`nt-${role}-model`).value;
   const effEl = $(`nt-${role}-effort`);
   const prev = effEl.value;
-  effEl.innerHTML = '<option value="auto">auto</option>';
+  effEl.innerHTML = makeAutoOptionHtml();
   if (prov === 'auto') {
     effEl.disabled = true;
     effEl.value = 'auto';
@@ -276,7 +288,7 @@ function populateModelSelect(role) {
   const prov = $(`nt-${role}`).value;
   const modEl = $(`nt-${role}-model`);
   const prev = modEl.value;
-  modEl.innerHTML = '<option value="auto">auto</option>';
+  modEl.innerHTML = makeAutoOptionHtml();
   if (prov === 'auto') {
     modEl.disabled = true;
     modEl.value = 'auto';
@@ -340,16 +352,35 @@ function renderRecentChips(projects, fixtureHint) {
   }
   wrap.innerHTML = '';
   for (const p of list) {
+    const isDemo = (fixtureHint && p === fixtureHint) || p.endsWith('native-target');
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'chip';
+    btn.className = isDemo ? 'chip chip-demo' : 'chip';
     btn.textContent = p;
-    btn.title = tr("ui.4");
+    if (isDemo) {
+      btn.setAttribute('data-i18n-title', 'html.newTask.demoProjectTitle');
+      btn.title = tr('html.newTask.demoProjectTitle', 'Click to use the demo project');
+    } else {
+      btn.setAttribute('data-i18n-title', 'ui.4');
+      btn.title = tr('ui.4', 'Select project');
+    }
     btn.addEventListener('click', () => {
       $('nt-project').value = p;
       validateProjectInput();
     });
-    wrap.appendChild(btn);
+    if (isDemo) {
+      const group = document.createElement('span');
+      group.className = 'chip-group';
+      const label = document.createElement('span');
+      label.className = 'chip-label';
+      label.setAttribute('data-i18n', 'html.newTask.demoProjectLabel');
+      label.textContent = tr('html.newTask.demoProjectLabel', 'Demo project');
+      group.appendChild(label);
+      group.appendChild(btn);
+      wrap.appendChild(group);
+    } else {
+      wrap.appendChild(btn);
+    }
   }
 }
 
@@ -1824,6 +1855,9 @@ function connectSse() {
   });
   es.addEventListener('run_applied', () => {
     if (activePanel === 'runs') loadRuns();
+  });
+  es.addEventListener('language_changed', () => {
+    void loadI18nCatalog();
   });
   es.addEventListener('update_progress', (e) => {
     const data = JSON.parse(e.data);

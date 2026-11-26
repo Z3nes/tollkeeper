@@ -171,11 +171,25 @@ export function saveConfigLanguage(root: string, language: LanguageSetting): voi
   }
   assertUnlinked(root);
   const file = configFilePath(root);
-  const current = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : structuredClone(defaults);
+  let current: Record<string, unknown>;
+  if (fs.existsSync(file)) {
+    const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new SafeError('CONFIG_INVALID', t('config.invalid'));
+    }
+    current = parsed as Record<string, unknown>;
+  } else {
+    current = structuredClone(defaults) as unknown as Record<string, unknown>;
+  }
   current.language = language;
-  const temp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, JSON.stringify(current, null, 2) + '\n', 'utf8');
-  fs.renameSync(temp, file);
+  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(temp, JSON.stringify(current, null, 2) + '\n', 'utf8');
+    fs.renameSync(temp, file);
+  } catch (err) {
+    try { if (fs.existsSync(temp)) fs.unlinkSync(temp); } catch { /* ignore cleanup error */ }
+    throw err;
+  }
 }
 export function loadConfig(root = PROJECT): Config {
   assertUnlinked(root);

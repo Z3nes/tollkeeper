@@ -136,13 +136,20 @@
     .validation-msg.ok { color: var(--green); }
     .validation-msg.err { color: var(--red); }
 
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+    .chip-group { display: inline-flex; align-items: center; gap: 6px; }
+    .chip-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
     .chip {
       padding: 4px 10px; border-radius: 999px; font-size: 12px;
       background: var(--bg-input); border: 1px solid var(--border-strong);
       color: var(--text); cursor: pointer; font-family: var(--mono);
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
     }
-    .chip:hover { border-color: var(--accent); color: #fff; }
+    .chip:hover { border-color: var(--accent); background: rgba(76, 154, 255, 0.14); color: #fff; }
+    .adv-action {
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+    }
 
     .btn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     button.btn {
@@ -337,13 +344,13 @@
             <textarea id="nt-goal" placeholder="Describe the change or fix to implement…" data-i18n-placeholder="html.newTask.goalPlaceholder"></textarea>
           </div>
 
-          <div class="grid-3">
+          <div id="nt-role-providers" class="grid-3">
             <div class="stat-box">
               <div class="k" style="margin-bottom:8px;">CEO</div>
               <div class="field" style="margin-bottom:8px;">
                 <label class="field-label" for="nt-ceo" data-i18n="html.common.provider">Provider</label>
                 <select id="nt-ceo">
-                  <option value="auto" selected data-i18n="html.common.autoRecommended">auto (recommended)</option>
+                  <option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option>
                   <option value="codex">codex</option>
                   <option value="claude">claude</option>
                   <option value="antigravity-claude">antigravity-claude</option>
@@ -352,11 +359,11 @@
               </div>
               <div class="field" style="margin-bottom:8px;">
                 <label class="field-label" for="nt-ceo-model">Model</label>
-                <select id="nt-ceo-model"><option value="auto" selected>auto</option></select>
+                <select id="nt-ceo-model"><option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option></select>
               </div>
               <div class="field" style="margin-bottom:0;">
                 <label class="field-label" for="nt-ceo-effort" data-i18n="html.common.effort">Effort</label>
-                <select id="nt-ceo-effort"><option value="auto" selected>auto</option></select>
+                <select id="nt-ceo-effort"><option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option></select>
               </div>
             </div>
             <div class="stat-box">
@@ -364,7 +371,7 @@
               <div class="field" style="margin-bottom:8px;">
                 <label class="field-label" for="nt-worker" data-i18n="html.common.provider">Provider</label>
                 <select id="nt-worker">
-                  <option value="auto" selected data-i18n="html.common.autoRecommended">auto (recommended)</option>
+                  <option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option>
                   <option value="codex">codex</option>
                   <option value="claude">claude</option>
                   <option value="antigravity-claude">antigravity-claude</option>
@@ -373,11 +380,11 @@
               </div>
               <div class="field" style="margin-bottom:8px;">
                 <label class="field-label" for="nt-worker-model">Model</label>
-                <select id="nt-worker-model"><option value="auto" selected>auto</option></select>
+                <select id="nt-worker-model"><option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option></select>
               </div>
               <div class="field" style="margin-bottom:0;">
                 <label class="field-label" for="nt-worker-effort" data-i18n="html.common.effort">Effort</label>
-                <select id="nt-worker-effort"><option value="auto" selected>auto</option></select>
+                <select id="nt-worker-effort"><option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option></select>
               </div>
             </div>
             <div class="stat-box">
@@ -385,7 +392,7 @@
               <div class="field" style="margin-bottom:8px;">
                 <label class="field-label" for="nt-reviewer" data-i18n="html.common.provider">Provider</label>
                 <select id="nt-reviewer">
-                  <option value="auto" selected data-i18n="html.common.autoRecommended">auto (recommended)</option>
+                  <option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option>
                   <option value="codex">codex</option>
                   <option value="claude">claude</option>
                   <option value="antigravity-claude">antigravity-claude</option>
@@ -394,17 +401,17 @@
               </div>
               <div class="field" style="margin-bottom:8px;">
                 <label class="field-label" for="nt-reviewer-model">Model</label>
-                <select id="nt-reviewer-model"><option value="auto" selected>auto</option></select>
+                <select id="nt-reviewer-model"><option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option></select>
               </div>
               <div class="field" style="margin-bottom:0;">
                 <label class="field-label" for="nt-reviewer-effort" data-i18n="html.common.effort">Effort</label>
-                <select id="nt-reviewer-effort"><option value="auto" selected>auto</option></select>
+                <select id="nt-reviewer-effort"><option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option></select>
               </div>
             </div>
           </div>
           <div style="height:14px;"></div>
 
-          <details>
+          <details id="nt-advanced">
             <summary data-i18n="html.newTask.advancedSummary">Advanced options (optional verification command and protected paths)</summary>
             <div class="grid-2">
               <div class="field">
@@ -420,13 +427,17 @@
               <input id="nt-fix-baseline" type="checkbox" />
               <span data-i18n="html.newTask.fixBaseline">Allow repair if baseline verification fails (--fix-baseline)</span>
             </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;">
+              <input id="nt-ue5-host-build" type="checkbox" />
+              <span data-i18n="html.newTask.ue5HostBuild">Host build (outside sandbox)</span>
+            </label>
+            <p class="hint" data-i18n="html.newTask.ue5HostBuildHint">If UE5 MXC fails on the working directory, the project copy is built with Windows user permissions. The host runs the fixed command inside a Windows Job, checks protected paths and resource directives, and filters environment variables and output. File and network access are subject to user permissions.</p>
+            <div class="adv-action">
+              <button id="btn-run-baseline" class="btn" data-i18n="html.newTask.runBaseline">Baseline verification only</button>
+              <p class="hint" style="margin:2px 0 0;" data-i18n="html.newTask.runBaselineHint">Runs the project's own build/test command without making any changes.</p>
+            </div>
           </details>
 
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-            <input id="nt-ue5-host-build" type="checkbox" />
-            <span data-i18n="html.newTask.ue5HostBuild">Host build (outside sandbox)</span>
-          </label>
-          <p class="hint" data-i18n="html.newTask.ue5HostBuildHint">If UE5 MXC fails on the working directory, the project copy is built with Windows user permissions. The host runs the fixed command inside a Windows Job, checks protected paths and resource directives, and filters environment variables and output. File and network access are subject to user permissions.</p>
           <div class="field">
             <label class="field-label" for="nt-priority" data-i18n="html.newTask.priorityLabel">Queue priority</label>
             <input id="nt-priority" type="number" min="-1000" max="1000" step="1" value="0" />
@@ -434,7 +445,6 @@
           <div class="btn-row">
             <button id="btn-queue-cancel-edit" class="btn" hidden data-i18n="html.newTask.cancelEdit">Cancel edit</button>
             <button id="btn-run-scripted" class="btn" data-i18n="html.newTask.runScripted">Dry run (no model)</button>
-            <button id="btn-run-baseline" class="btn" data-i18n="html.newTask.runBaseline">Baseline verification only</button>
             <button id="btn-run-live" class="btn btn-live" data-i18n="html.newTask.runLive">Run now (live)</button>
             <button id="btn-queue-add" class="btn btn-primary" data-i18n="html.newTask.queueAdd">Add to queue</button>
           </div>

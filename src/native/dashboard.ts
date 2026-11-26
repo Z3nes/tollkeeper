@@ -1687,7 +1687,7 @@ export async function startDashboardServer(deps:DashboardDeps={}):Promise<Dashbo
           return;
         }
         saveConfigLanguage(projectRoot,body.language);
-        const locale=initI18n({configLanguage:body.language});
+        const locale=initI18n({cliLang:null,configLanguage:body.language});
         const catalog=loadCatalog(locale);
         broadcast('language_changed',{locale,setting:body.language});
         sendJson(res,200,{ok:true,locale,setting:body.language,catalog});
