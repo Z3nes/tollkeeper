@@ -49,7 +49,9 @@ function content(file:string):{bytes:Buffer;identity:string} {
 const aclScript=String.raw`
 $ErrorActionPreference='Stop'
 $spec=$env:TOLLKEEPER_ACL_SPEC | ConvertFrom-Json
-$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$id=[Security.Principal.WindowsIdentity]::GetCurrent()
+$sid=$id.User.Value
+$tokenOwner=$id.Owner.Value
 $sddl='O:'+$sid+'D:P(D;OICI;FA;;;S-1-15-2-1)(D;OICI;FA;;;S-1-15-2-2)(A;OICI;RC;;;OW)(A;OICI;FA;;;SY)(A;OICI;FA;;;'+$sid+')'
 $security=New-Object Security.AccessControl.DirectorySecurity
 $security.SetSecurityDescriptorSddlForm($sddl)
@@ -81,7 +83,8 @@ while($pending.Count) {
   if(++$count -gt 512) { throw 'LIMIT' }
   $isDir=([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::Directory) -ne 0
   if($isDir) { $acl=[IO.Directory]::GetAccessControl($p,$sections) } else { $acl=[IO.File]::GetAccessControl($p,$sections) }
-  if($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -cne $sid) { throw 'OWNER' }
+  $owner=$acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
+  if($owner -cne $sid -and $owner -cne $tokenOwner) { throw 'OWNER' }
   $rules=@($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
   $keys=@($rules | ForEach-Object {
     if(($_.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) -ne 0) { throw 'INHERIT_ONLY' }
