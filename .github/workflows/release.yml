@@ -1,0 +1,45 @@
+name: Release Windows Launcher
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build unsigned Windows launcher
+        run: npm run app:build
+
+      - name: Package launcher artifact
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist-app\* -DestinationPath Tollkeeper-win-x64-unsigned.zip -Force
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-app/Tollkeeper.exe
+            Tollkeeper-win-x64-unsigned.zip
+          body: |
+            ## Unsigned Windows Launcher (`Tollkeeper.exe`)
+
+            This executable is unsigned. On first launch, Windows SmartScreen may show *"Windows protected your PC"*.
+            Click **More info → Run anyway** to start the local dashboard launcher, or build it yourself from source with `npm run app:build`.
+
+            Retain `LICENSE` and `NOTICE` when redistributing (Apache-2.0 §4).

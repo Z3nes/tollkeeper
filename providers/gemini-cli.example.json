@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "kind": "generic-cli",
+  "id": "gemini-cli",
+  "displayName": "Gemini CLI (community / not qualified)",
+  "enabled": false,
+  "status": "community / not qualified",
+  "command": "C:/Program Files/GeminiCLI/gemini.exe",
+  "argsTemplate": [
+    "--prompt-file",
+    "{promptFile}",
+    "--output-format",
+    "stream-json",
+    "--model",
+    "{model}"
+  ],
+  "promptDelivery": "file",
+  "outputFormat": "jsonl",
+  "mcpConfigInjection": {
+    "method": "flag",
+    "flag": "--mcp-config"
+  },
+  "modelFlag": "--model",
+  "donePattern": "\"type\"\\s*:\\s*\"result\"",
+  "errorPattern": "\"type\"\\s*:\\s*\"error\"|FATAL:",
+  "versionArgs": ["--version"],
+  "helpArgs": ["--help"],
+  "requiredHelpFlags": ["--output-format", "--model", "--mcp-config"],
+  "quotaSource": "none",
+  "allowedChildImages": ["gemini.exe", "node.exe"],
+  "models": [
+    {
+      "family": "gemini-2.5-pro",
+      "efforts": ["n/a"],
+      "models": ["gemini-2.5-pro"]
+    },
+    {
+      "family": "gemini-2.5-flash",
+      "efforts": ["n/a"],
+      "models": ["gemini-2.5-flash"]
+    }
+  ]
+}

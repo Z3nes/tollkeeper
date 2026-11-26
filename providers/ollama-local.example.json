@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "kind": "generic-cli",
+  "id": "ollama-local",
+  "displayName": "Local OpenAI-Compatible Agent via Ollama (community / not qualified)",
+  "enabled": false,
+  "status": "community / not qualified",
+  "command": "C:/Program Files/OllamaAgent/ollama-agent.exe",
+  "argsTemplate": [
+    "--headless",
+    "--base-url",
+    "http://127.0.0.1:11434/v1",
+    "--model",
+    "{model}"
+  ],
+  "promptDelivery": "stdin",
+  "outputFormat": "text",
+  "mcpConfigInjection": {
+    "method": "env",
+    "envVar": "TOLLKEEPER_MCP_CONFIG"
+  },
+  "modelFlag": "--model",
+  "donePattern": "^DONE\\b",
+  "errorPattern": "^ERROR:",
+  "versionArgs": ["--version"],
+  "helpArgs": ["--help"],
+  "requiredHelpFlags": ["--headless", "--model"],
+  "quotaSource": "none",
+  "allowedChildImages": ["ollama-agent.exe", "node.exe"],
+  "models": [
+    {
+      "family": "qwen2.5-coder",
+      "efforts": ["n/a"],
+      "models": ["qwen2.5-coder:32b", "qwen2.5-coder:14b"]
+    },
+    {
+      "family": "llama3.3",
+      "efforts": ["n/a"],
+      "models": ["llama3.3:70b"]
+    }
+  ]
+}

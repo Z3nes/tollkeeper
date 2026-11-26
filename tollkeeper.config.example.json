@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "language": "auto",
+  "hostBuildTimeoutMs": 600000,
+  "projects": [],
+  "agentExclude": {},
+  "customProviders": [],
+  "executables": {
+    "codex": "C:/Program Files/Codex/codex.exe",
+    "claude": "C:/Program Files/Claude/claude.exe",
+    "codexbar": "C:/Program Files/CodexBar/codexbar-cli.exe",
+    "antigravity": "C:/Program Files/Antigravity/agy.exe"
+  },
+  "models": {
+    "codex": "gpt-6.1-sol",
+    "claude": "sonnet",
+    "antigravity-claude": "claude-sonnet-5-5-medium",
+    "antigravity-gemini": "gemini-3.8-flash-medium"
+  },
+  "modelCatalog": {
+    "codex": [
+      { "model": "gpt-6.1-sol", "efforts": ["low", "medium", "high"] }
+    ],
+    "claude": [
+      { "model": "sonnet", "efforts": ["low", "medium", "high"] },
+      { "model": "opus", "efforts": ["low", "medium", "high"] }
+    ],
+    "antigravity-claude": [
+      { "model": "claude-sonnet-5-5-low", "efforts": ["n/a"] },
+      { "model": "claude-sonnet-5-5-medium", "efforts": ["n/a"] },
+      { "model": "claude-sonnet-5-5-high", "efforts": ["n/a"] },
+      { "model": "gpt-oss-120b-medium", "efforts": ["n/a"] }
+    ],
+    "antigravity-gemini": [
+      { "model": "gemini-3.8-flash-low", "efforts": ["n/a"] },
+      { "model": "gemini-3.8-flash-medium", "efforts": ["n/a"] },
+      { "model": "gemini-3.8-flash-high", "efforts": ["n/a"] }
+    ]
+  },
+  "ceoEffort": "medium",
+  "quotaPolicy": {
+    "reserves": {
+      "codex": 15,
+      "claude": 15,
+      "antigravity-claude": 10,
+      "antigravity-gemini": 10
+    },
+    "rolePreferences": {
+      "ceo": ["codex", "claude", "antigravity-claude", "antigravity-gemini"],
+      "worker": ["codex", "claude", "antigravity-claude", "antigravity-gemini"],
+      "reviewer": ["different-from-worker", "codex", "claude", "antigravity-claude", "antigravity-gemini"]
+    }
+  },
+  "defaultProvider": "codex",
+  "kimi": { "entrypoint": null, "liveEnabled": false, "quotaSource": "unsupported" },
+  "quotaStopPercent": 90,
+  "quotaMaxAgeMs": 300000,
+  "attemptTimeoutMs": 120000,
+  "taskTimeoutMs": 900000,
+  "maxRetries": 1,
+  "maxRepairRounds": 1,
+  "overnight": {
+    "enabled": true,
+    "ceo_min_remaining_percent": 10,
+    "worker_min_remaining_percent": 10,
+    "verify_quota_before_resume": true,
+    "preserve_task_checkpoints": true,
+    "allow_paid_api_fallback": false,
+    "poll_interval_ms": 60000,
+    "max_wait_hours": 12,
+    "reserves": {
+      "codex": 25,
+      "claude": 25,
+      "antigravity-claude": 15,
+      "antigravity-gemini": 15
+    }
+  },
+  "catalog": {
+    "autoEnableNewModels": {
+      "codex": true,
+      "claude": true,
+      "antigravity-gemini": false,
+      "antigravity-claude": false
+    }
+  },
+  "updateCheck": {
+    "intervalHours": 48
+  },
+  "ue5": {
+    "hostBuild": false
+  }
+}

@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tollkeeper — Local Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --bg-elev: #161c26;
+      --bg-card: #1c2432;
+      --bg-input: #11161f;
+      --border: #2a3447;
+      --border-strong: #3a4760;
+      --text: #e6edf7;
+      --muted: #93a1b8;
+      --accent: #4c9aff;
+      --accent-hover: #6bb0ff;
+      --green: #38c172;
+      --green-bg: rgba(56, 193, 114, 0.14);
+      --yellow: #f0b429;
+      --yellow-bg: rgba(240, 180, 41, 0.15);
+      --red: #ef5350;
+      --red-bg: rgba(239, 83, 80, 0.15);
+      --cyan: #4dd0e1;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: var(--sans); font-size: 14px; line-height: 1.5;
+    }
+    .app-shell {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      min-height: 100vh;
+    }
+    .sidebar {
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .brand {
+      padding: 4px 10px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .brand h1 {
+      margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.2px;
+    }
+    .brand .sub {
+      font-size: 11px; color: var(--muted); margin-top: 2px;
+    }
+    .nav-btn {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; padding: 9px 12px; border: 1px solid transparent;
+      border-radius: 8px; background: transparent; color: var(--text);
+      font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.04); }
+    .nav-btn.active {
+      background: rgba(76, 154, 255, 0.14);
+      border-color: rgba(76, 154, 255, 0.4);
+      color: #fff;
+    }
+    .nav-badge {
+      font-size: 11px; padding: 1px 7px; border-radius: 999px;
+      background: var(--bg-card); color: var(--muted); font-weight: 600;
+    }
+    .nav-badge.running { background: var(--green-bg); color: var(--green); }
+    .sidebar-footer {
+      margin-top: auto; padding: 10px; border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--muted);
+    }
+    .sse-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      margin-right: 6px; background: var(--yellow); vertical-align: middle;
+    }
+    .sse-dot.ok { background: var(--green); }
+    .sse-dot.err { background: var(--red); }
+
+    .main {
+      padding: 22px 28px;
+      overflow-y: auto;
+      max-width: 1320px;
+      width: 100%;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .panel-header h2 { margin: 0; font-size: 20px; font-weight: 700; }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+    .card h3 {
+      margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #fff;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--border); }
+      .brand, .sidebar-footer { width: 100%; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    label.field-label {
+      display: block; font-size: 12px; font-weight: 600; color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%; padding: 9px 11px; border-radius: 7px;
+      border: 1px solid var(--border-strong); background: var(--bg-input);
+      color: var(--text); font: inherit;
+    }
+    textarea { min-height: 92px; resize: vertical; font-family: var(--sans); }
+    input:focus, textarea:focus, select:focus {
+      outline: none; border-color: var(--accent);
+    }
+    .field { margin-bottom: 14px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .validation-msg { font-size: 12px; margin-top: 5px; min-height: 18px; }
+    .validation-msg.ok { color: var(--green); }
+    .validation-msg.err { color: var(--red); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      padding: 4px 10px; border-radius: 999px; font-size: 12px;
+      background: var(--bg-input); border: 1px solid var(--border-strong);
+      color: var(--text); cursor: pointer; font-family: var(--mono);
+    }
+    .chip:hover { border-color: var(--accent); color: #fff; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button.btn {
+      padding: 9px 15px; border-radius: 7px; border: 1px solid var(--border-strong);
+      background: var(--bg-elev); color: var(--text); font: inherit; font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn:hover:not(:disabled) { border-color: var(--accent); background: #222c3d; }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.btn-primary { background: var(--accent); border-color: var(--accent); color: #08111f; }
+    button.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button.btn-live { background: var(--green); border-color: var(--green); color: #061b0f; }
+    button.btn-live:hover:not(:disabled) { filter: brightness(1.08); }
+    button.btn-danger { background: var(--red-bg); border-color: var(--red); color: #ff8a80; }
+    button.btn-danger:hover:not(:disabled) { background: rgba(239, 83, 80, 0.28); }
+    button.btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .badge-ok { background: var(--green-bg); color: var(--green); }
+    .badge-warn { background: var(--yellow-bg); color: var(--yellow); }
+    .badge-err { background: var(--red-bg); color: var(--red); }
+    .badge-info { background: rgba(76, 154, 255, 0.16); color: var(--accent); }
+    .badge-muted { background: rgba(147, 161, 184, 0.14); color: var(--muted); }
+
+    .stat-box {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px;
+    }
+    .stat-box .k { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .stat-box .v { font-size: 15px; font-weight: 700; margin-top: 3px; word-break: break-word; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover td { background: rgba(76, 154, 255, 0.08); }
+
+    .log-box {
+      background: #0b0e14; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-family: var(--mono); font-size: 12px;
+      max-height: 380px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    .log-line { padding: 2px 0; }
+    .log-line.sw { color: var(--yellow); }
+    .log-line.err { color: var(--red); }
+
+    /* Queue drag-and-drop */
+    .queue-list { display: flex; flex-direction: column; gap: 8px; }
+    .queue-item {
+      display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: center;
+      padding: 11px 13px; border-radius: 8px;
+      background: var(--bg-input); border: 1px solid var(--border);
+    }
+    .queue-item.dragging { opacity: 0.45; border-style: dashed; border-color: var(--accent); }
+    .queue-item.drag-over { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .drag-handle {
+      cursor: grab; color: var(--muted); font-size: 16px; text-align: center; user-select: none;
+    }
+
+    /* Quota bars */
+    .quota-bar-wrap {
+      position: relative; height: 10px; background: #0c1018; border-radius: 999px;
+      overflow: hidden; border: 1px solid var(--border); min-width: 110px;
+    }
+    .quota-bar-fill { height: 100%; background: var(--green); }
+    .quota-bar-fill.warn { background: var(--yellow); }
+    .quota-bar-fill.err { background: var(--red); }
+
+    /* Diff viewer */
+    .diff-view {
+      background: #0b0e14; border: 1px solid var(--border); border-radius: 8px;
+      font-family: var(--mono); font-size: 12px; overflow-x: auto; max-height: 520px; overflow-y: auto;
+    }
+    .diff-line { display: flex; white-space: pre; padding: 1px 10px 1px 0; }
+    .diff-ln {
+      width: 44px; flex: 0 0 44px; text-align: right; padding-right: 10px;
+      color: #556278; user-select: none;
+    }
+    .diff-code { flex: 1; }
+    .diff-file { background: rgba(76, 154, 255, 0.12); color: #9cc7ff; font-weight: 700; }
+    .diff-hunk { background: rgba(77, 208, 225, 0.12); color: var(--cyan); }
+    .diff-add { background: rgba(56, 193, 114, 0.14); color: #8ff0b3; }
+    .diff-del { background: rgba(239, 83, 80, 0.15); color: #ffa09e; }
+
+    /* Markdown viewer */
+    .md-body h1 { font-size: 19px; margin: 0 0 12px; }
+    .md-body h2 { font-size: 16px; margin: 18px 0 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    .md-body h3 { font-size: 14px; margin: 14px 0 6px; color: var(--accent); }
+    .md-body ul { margin: 6px 0 12px 20px; padding: 0; }
+    .md-body li { margin: 3px 0; }
+    .md-body li.md-sub { margin-left: 18px; }
+    .md-body code {
+      background: var(--bg-input); border: 1px solid var(--border);
+      padding: 1px 5px; border-radius: 4px; font-family: var(--mono); font-size: 12px;
+    }
+
+    details {
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; background: var(--bg-input); margin-bottom: 14px;
+    }
+    details summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+    details[open] summary { margin-bottom: 12px; color: var(--text); }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 200;
+      padding: 11px 16px; border-radius: 8px; font-weight: 600;
+      background: var(--bg-card); border: 1px solid var(--border-strong);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45); display: none; max-width: 440px;
+    }
+    .toast.show { display: block; }
+    .toast.ok { border-color: var(--green); color: #b6f5cf; }
+    .toast.err { border-color: var(--red); color: #ffb3b0; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6, 9, 14, 0.72);
+      display: none; align-items: center; justify-content: center; z-index: 150; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg-card); border: 1px solid var(--border-strong);
+      border-radius: 12px; max-width: 620px; width: 100%;
+      padding: 20px 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      max-height: 85vh; overflow-y: auto;
+    }
+    .modal h3 { margin: 0 0 10px; font-size: 17px; }
+    .modal-body { margin-bottom: 16px; color: var(--text); font-size: 13px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    .alert-box {
+      padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: 13px;
+    }
+    .alert-err { background: var(--red-bg); border: 1px solid var(--red); color: #ffc1be; }
+    .alert-warn { background: var(--yellow-bg); border: 1px solid var(--yellow); color: #ffe399; }
+    .alert-ok { background: var(--green-bg); border: 1px solid var(--green); color: #b6f5cf; }
+    .step-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .step-item {
+      display: grid; grid-template-columns: 112px 1fr auto; gap: 10px; align-items: start;
+      padding: 9px 12px; border-radius: 8px; background: var(--bg-input); border: 1px solid var(--border);
+    }
+    .step-item.running { border-color: var(--accent); background: rgba(76, 154, 255, 0.08); }
+    .step-item.passed { border-color: rgba(56, 193, 114, 0.45); }
+    .step-item.failed { border-color: var(--red); background: rgba(239, 83, 80, 0.08); }
+    .step-item.awaiting_confirm { border-color: var(--yellow); background: rgba(240, 180, 41, 0.08); }
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .empty { color: var(--muted); font-style: italic; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Tollkeeper</h1>
+        <div class="sub">Local Dashboard (127.0.0.1)</div>
+      </div>
+      <button class="nav-btn active" data-panel="new-task"><span data-i18n="dashboard.tab.run">Run</span></button>
+      <button class="nav-btn" data-panel="live-run"><span>2. Live Run</span><span id="nav-live-badge" class="nav-badge">idle</span></button>
+      <button class="nav-btn" data-panel="queue"><span data-i18n="dashboard.tab.queue">Overnight Queue</span><span id="nav-queue-badge" class="nav-badge">0</span></button>
+      <button class="nav-btn" data-panel="schedule"><span>4. Schedule</span></button>
+      <button class="nav-btn" data-panel="quota"><span>5. Quota</span></button>
+      <button class="nav-btn" data-panel="runs"><span data-i18n="dashboard.tab.history">History</span></button>
+      <button class="nav-btn" data-panel="overnight-reports"><span>7. Overnight Reports</span></button>
+      <button class="nav-btn" data-panel="updates"><span data-i18n="dashboard.tab.updates">Updates &amp; Models</span><span id="nav-updates-badge" class="nav-badge" style="display:none;">0</span></button>
+      <div class="sidebar-footer">
+        <div><span id="sse-dot" class="sse-dot"></span><span id="sse-status" data-i18n="html.sidebar.connecting">Connecting…</span></div>
+        <div style="margin-top:4px;" data-i18n="html.sidebar.localOnly">Local session only · CORS disabled</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- 1. New task -->
+      <section id="panel-new-task" class="panel active">
+        <div class="panel-header">
+          <h2 id="nt-title" data-i18n="html.newTask.title">New task</h2>
+        </div>
+        <div class="card">
+          <div class="field">
+            <label class="field-label" for="nt-project" data-i18n="html.newTask.projectLabel">Project folder</label>
+            <input id="nt-project" type="text" placeholder="e.g. test\fixtures\native-target or D:\projects\my-app" data-i18n-placeholder="html.newTask.projectPlaceholder" autocomplete="off" />
+            <div id="nt-project-msg" class="validation-msg"></div>
+            <div id="nt-recent-chips" class="chips"></div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="nt-goal" data-i18n="html.newTask.goalLabel">Goal</label>
+            <textarea id="nt-goal" placeholder="Describe the change or fix to implement…" data-i18n-placeholder="html.newTask.goalPlaceholder"></textarea>
+          </div>
+
+          <div class="grid-3">
+            <div class="stat-box">
+              <div class="k" style="margin-bottom:8px;">CEO</div>
+              <div class="field" style="margin-bottom:8px;">
+                <label class="field-label" for="nt-ceo" data-i18n="html.common.provider">Provider</label>
+                <select id="nt-ceo">
+                  <option value="auto" selected data-i18n="html.common.autoRecommended">auto (recommended)</option>
+                  <option value="codex">codex</option>
+                  <option value="claude">claude</option>
+                  <option value="antigravity-claude">antigravity-claude</option>
+                  <option value="antigravity-gemini">antigravity-gemini</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:8px;">
+                <label class="field-label" for="nt-ceo-model">Model</label>
+                <select id="nt-ceo-model"><option value="auto" selected>auto</option></select>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label class="field-label" for="nt-ceo-effort" data-i18n="html.common.effort">Effort</label>
+                <select id="nt-ceo-effort"><option value="auto" selected>auto</option></select>
+              </div>
+            </div>
+            <div class="stat-box">
+              <div class="k" style="margin-bottom:8px;">Worker</div>
+              <div class="field" style="margin-bottom:8px;">
+                <label class="field-label" for="nt-worker" data-i18n="html.common.provider">Provider</label>
+                <select id="nt-worker">
+                  <option value="auto" selected data-i18n="html.common.autoRecommended">auto (recommended)</option>
+                  <option value="codex">codex</option>
+                  <option value="claude">claude</option>
+                  <option value="antigravity-claude">antigravity-claude</option>
+                  <option value="antigravity-gemini">antigravity-gemini</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:8px;">
+                <label class="field-label" for="nt-worker-model">Model</label>
+                <select id="nt-worker-model"><option value="auto" selected>auto</option></select>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label class="field-label" for="nt-worker-effort" data-i18n="html.common.effort">Effort</label>
+                <select id="nt-worker-effort"><option value="auto" selected>auto</option></select>
+              </div>
+            </div>
+            <div class="stat-box">
+              <div class="k" style="margin-bottom:8px;">Reviewer</div>
+              <div class="field" style="margin-bottom:8px;">
+                <label class="field-label" for="nt-reviewer" data-i18n="html.common.provider">Provider</label>
+                <select id="nt-reviewer">
+                  <option value="auto" selected data-i18n="html.common.autoRecommended">auto (recommended)</option>
+                  <option value="codex">codex</option>
+                  <option value="claude">claude</option>
+                  <option value="antigravity-claude">antigravity-claude</option>
+                  <option value="antigravity-gemini">antigravity-gemini</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:8px;">
+                <label class="field-label" for="nt-reviewer-model">Model</label>
+                <select id="nt-reviewer-model"><option value="auto" selected>auto</option></select>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label class="field-label" for="nt-reviewer-effort" data-i18n="html.common.effort">Effort</label>
+                <select id="nt-reviewer-effort"><option value="auto" selected>auto</option></select>
+              </div>
+            </div>
+          </div>
+          <div style="height:14px;"></div>
+
+          <details>
+            <summary data-i18n="html.newTask.advancedSummary">Advanced options (optional verification command and protected paths)</summary>
+            <div class="grid-2">
+              <div class="field">
+                <label class="field-label" for="nt-verify" data-i18n="html.newTask.verifyLabel">Custom verification command (--verify)</label>
+                <input id="nt-verify" type="text" placeholder="Leave blank to use package.json test / build" data-i18n-placeholder="html.newTask.verifyPlaceholder" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="nt-protect" data-i18n="html.newTask.protectLabel">Protected path patterns (--protect, comma or newline separated)</label>
+                <input id="nt-protect" type="text" placeholder="e.g. config/**, src/secrets/**" data-i18n-placeholder="html.newTask.protectPlaceholder" />
+              </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input id="nt-fix-baseline" type="checkbox" />
+              <span data-i18n="html.newTask.fixBaseline">Allow repair if baseline verification fails (--fix-baseline)</span>
+            </label>
+          </details>
+
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input id="nt-ue5-host-build" type="checkbox" />
+            <span data-i18n="html.newTask.ue5HostBuild">Host build (outside sandbox)</span>
+          </label>
+          <p class="hint" data-i18n="html.newTask.ue5HostBuildHint">If UE5 MXC fails on the working directory, the project copy is built with Windows user permissions. The host runs the fixed command inside a Windows Job, checks protected paths and resource directives, and filters environment variables and output. File and network access are subject to user permissions.</p>
+          <div class="field">
+            <label class="field-label" for="nt-priority" data-i18n="html.newTask.priorityLabel">Queue priority</label>
+            <input id="nt-priority" type="number" min="-1000" max="1000" step="1" value="0" />
+          </div>
+          <div class="btn-row">
+            <button id="btn-queue-cancel-edit" class="btn" hidden data-i18n="html.newTask.cancelEdit">Cancel edit</button>
+            <button id="btn-run-scripted" class="btn" data-i18n="html.newTask.runScripted">Dry run (no model)</button>
+            <button id="btn-run-baseline" class="btn" data-i18n="html.newTask.runBaseline">Baseline verification only</button>
+            <button id="btn-run-live" class="btn btn-live" data-i18n="html.newTask.runLive">Run now (live)</button>
+            <button id="btn-queue-add" class="btn btn-primary" data-i18n="html.newTask.queueAdd">Add to queue</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Live run -->
+      <section id="panel-live-run" class="panel">
+        <div class="panel-header">
+          <h2 data-i18n="html.liveRun.title">Live run</h2>
+          <div class="btn-row">
+            <button id="btn-open-live-detail" class="btn btn-primary" style="display:none;" data-i18n="html.liveRun.openDetail">Open run details</button>
+            <button id="btn-cancel-run" class="btn btn-danger" disabled data-i18n="html.liveRun.cancelRun">Stop run</button>
+          </div>
+        </div>
+        <div id="live-empty" class="card empty" data-i18n="html.liveRun.empty">No active run yet. You can start a run from the "New task" or "Queue" tab.</div>
+        <div id="live-content" style="display:none;">
+          <div class="card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+              <div>
+                <span id="live-status-badge" class="badge badge-info" data-i18n="html.liveRun.statusRunning">running</span>
+                <span id="live-mode-label" class="muted" style="margin-left:8px;"></span>
+              </div>
+              <div class="mono" style="font-size:16px;font-weight:700;" id="live-elapsed">00:00</div>
+            </div>
+            <div class="grid-4" style="margin-bottom:12px;">
+              <div class="stat-box"><div class="k" data-i18n="html.liveRun.role">Role</div><div class="v" id="live-role">-</div></div>
+              <div class="stat-box"><div class="k" data-i18n="html.common.provider">Provider</div><div class="v" id="live-provider">-</div></div>
+              <div class="stat-box"><div class="k">Model</div><div class="v mono" id="live-model">-</div></div>
+              <div class="stat-box"><div class="k" data-i18n="html.common.effort">Effort</div><div class="v" id="live-effort">-</div></div>
+            </div>
+            <div class="grid-2">
+              <div class="stat-box"><div class="k" data-i18n="html.liveRun.project">Project</div><div class="v mono" style="font-size:12px;" id="live-project">-</div></div>
+              <div class="stat-box"><div class="k" data-i18n="html.liveRun.goal">Goal</div><div class="v" style="font-size:13px;font-weight:500;" id="live-goal">-</div></div>
+            </div>
+          </div>
+
+          <div id="live-switches-card" class="card" style="display:none;">
+            <h3 data-i18n="html.liveRun.switchesTitle">Provider switches</h3>
+            <ul id="live-switches-list" style="margin:0;padding-left:18px;"></ul>
+          </div>
+
+          <div class="card">
+            <h3 data-i18n="html.liveRun.phasesTitle">Progress phases</h3>
+            <div id="live-phases" class="log-box"></div>
+          </div>
+
+          <div id="live-summary-card" class="card" style="display:none;">
+            <h3 data-i18n="html.liveRun.summaryTitle">Summary</h3>
+            <div id="live-summary" class="log-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Queue -->
+      <section id="panel-queue" class="panel">
+        <div class="panel-header">
+          <h2 data-i18n="html.queue.title">Queue</h2>
+          <div class="btn-row">
+            <button id="btn-queue-refresh" class="btn btn-sm" data-i18n="html.common.refresh">Refresh</button>
+            <button id="btn-queue-clear" class="btn btn-danger btn-sm" data-i18n="html.queue.clear">Clear queue</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="html.queue.runNowTitle">Run queue now (overnight mode)</h3>
+          <div class="grid-3">
+            <div class="field">
+              <label class="field-label" for="ov-max-hours" data-i18n="html.queue.maxHoursLabel">Max hours (--max-hours, optional)</label>
+              <input id="ov-max-hours" type="number" min="0.1" max="168" step="0.5" placeholder="Blank = no limit" data-i18n-placeholder="html.queue.maxHoursPlaceholder" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="ov-max-items" data-i18n="html.queue.maxItemsLabel">Max items (--max-items, optional)</label>
+              <input id="ov-max-items" type="number" min="1" max="1000" step="1" placeholder="Blank = until queue is empty" data-i18n-placeholder="html.queue.maxItemsPlaceholder" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="ov-until" data-i18n="html.queue.untilLabel">End time (--until HH:MM or HH.MM, optional)</label>
+              <input id="ov-until" type="text" placeholder="e.g. 07:00 or 14.58" data-i18n-placeholder="html.common.untilPlaceholder" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btn-overnight-start" class="btn btn-live" data-i18n="html.queue.startNow">Run queue now</button>
+            <span class="hint" data-i18n="html.queue.startHint">Runs sequentially in live mode, preserves overnight quota reserves, and does not auto-apply deliveries.</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+            <h3 style="margin:0;"><span data-i18n="html.queue.itemsTitle">Queue items</span> <span class="muted" style="font-weight:400;font-size:12px;" data-i18n="html.queue.itemsDragHint">(drag and drop to reorder priority)</span></h3>
+            <div id="queue-counts" class="btn-row" style="gap:8px;font-size:12px;"></div>
+          </div>
+          <div id="queue-list" class="queue-list"></div>
+        </div>
+      </section>
+
+      <!-- 4. Overnight schedule -->
+      <section id="panel-schedule" class="panel">
+        <div class="panel-header">
+          <h2 data-i18n="html.schedule.title">Overnight schedule</h2>
+          <button id="btn-sched-refresh" class="btn btn-sm" data-i18n="html.schedule.refresh">Refresh status</button>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+            <h3 style="margin:0;" data-i18n="html.schedule.taskStatusTitle">Windows Task Scheduler status</h3>
+            <span id="sched-installed-badge" class="badge badge-muted" data-i18n="html.schedule.checking">checking</span>
+          </div>
+          <div class="grid-4" style="margin-bottom:12px;">
+            <div class="stat-box"><div class="k" data-i18n="html.schedule.nextRun">Next run</div><div class="v mono" style="font-size:13px;" id="sched-next">-</div></div>
+            <div class="stat-box"><div class="k" data-i18n="html.schedule.lastRun">Last run</div><div class="v mono" style="font-size:13px;" id="sched-last">-</div></div>
+            <div class="stat-box"><div class="k" data-i18n="html.schedule.lastResult">Last result</div><div class="v mono" style="font-size:13px;" id="sched-result">-</div></div>
+            <div class="stat-box"><div class="k" data-i18n="html.schedule.status">Status</div><div class="v" id="sched-status">-</div></div>
+          </div>
+          <details>
+            <summary data-i18n="html.schedule.rawOutputSummary">Detailed scheduler output</summary>
+            <div id="sched-raw" class="log-box"></div>
+          </details>
+          <div class="btn-row">
+            <button id="btn-sched-uninstall" class="btn btn-danger" data-i18n="html.schedule.uninstall">Remove schedule</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="html.schedule.setupTitle">Install / update schedule</h3>
+          <div class="grid-4">
+            <div class="field">
+              <label class="field-label" for="sc-at" data-i18n="html.schedule.startTimeLabel">Start time (HH:MM or HH.MM, required)</label>
+              <input id="sc-at" type="text" placeholder="23:00 or 23.00" data-i18n-placeholder="html.schedule.startTimePlaceholder" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="sc-max-hours" data-i18n="html.schedule.maxHoursLabel">Max hours (optional)</label>
+              <input id="sc-max-hours" type="number" min="0.1" max="168" step="0.5" placeholder="e.g. 8" data-i18n-placeholder="html.schedule.maxHoursPlaceholder" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="sc-max-items" data-i18n="html.schedule.maxItemsLabel">Max items (optional)</label>
+              <input id="sc-max-items" type="number" min="1" max="1000" step="1" placeholder="e.g. 5" data-i18n-placeholder="html.schedule.maxItemsPlaceholder" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="sc-until" data-i18n="html.schedule.untilLabel">End time (HH:MM or HH.MM, optional)</label>
+              <input id="sc-until" type="text" placeholder="e.g. 07:00 or 14.58" data-i18n-placeholder="html.common.untilPlaceholder" />
+            </div>
+          </div>
+          <div class="field">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input id="sc-at-logon" type="checkbox" />
+              <span data-i18n="html.schedule.atLogon">Also trigger on user logon (--at-logon)</span>
+            </label>
+            <div class="hint" data-i18n="html.schedule.hint">Limited privileges (LIMITED), only when logged on (Interactive), wake timers disabled, retries on failure every 10 min up to 3 times.</div>
+          </div>
+          <button id="btn-sched-install" class="btn btn-primary" data-i18n="html.schedule.install">Install schedule</button>
+        </div>
+      </section>
+
+      <!-- 5. Quota -->
+      <section id="panel-quota" class="panel">
+        <div class="panel-header">
+          <h2 data-i18n="html.quota.title">Quota</h2>
+          <div class="btn-row">
+            <span id="quota-updated" class="muted" style="font-size:12px;"></span>
+            <button id="btn-quota-refresh" class="btn btn-primary btn-sm" data-i18n="html.common.refresh">Refresh</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="html.quota.windowsTitle">Provider quota windows (live CodexBar reading)</h3>
+          <div id="quota-table-wrap"><div class="empty" data-i18n="html.common.loading">Loading…</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 data-i18n="html.quota.rolesNormalTitle">Role eligibility — Normal run</h3>
+            <div id="quota-roles-normal"></div>
+          </div>
+          <div class="card">
+            <h3 data-i18n="html.quota.rolesOvernightTitle">Role eligibility — Overnight reserves</h3>
+            <div id="quota-roles-overnight"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Runs -->
+      <section id="panel-runs" class="panel">
+        <div class="panel-header">
+          <h2 data-i18n="html.runs.title">Runs</h2>
+          <div class="btn-row">
+            <input id="runs-filter" type="text" placeholder="Search project, goal, or outcome…" data-i18n-placeholder="html.runs.filterPlaceholder" style="width:240px;" />
+            <button id="btn-runs-refresh" class="btn btn-sm" data-i18n="html.common.refresh">Refresh</button>
+          </div>
+        </div>
+
+        <div id="runs-list-card" class="card">
+          <div id="runs-table-wrap"><div class="empty" data-i18n="html.common.loading">Loading…</div></div>
+        </div>
+
+        <div id="run-detail-card" class="card" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <div class="btn-row">
+              <button id="btn-run-back" class="btn btn-sm" data-i18n="html.runs.backToList">← Back to list</button>
+              <h3 id="rd-title" style="margin:0;" data-i18n="html.runs.detailTitle">Run details</h3>
+            </div>
+            <div class="btn-row" id="rd-actions"></div>
+          </div>
+          <div id="rd-body"></div>
+        </div>
+      </section>
+
+      <!-- 7. Overnight reports -->
+      <section id="panel-overnight-reports" class="panel">
+        <div class="panel-header">
+          <h2 data-i18n="html.overnightReports.title">Overnight reports</h2>
+          <button id="btn-ovrep-refresh" class="btn btn-sm" data-i18n="html.common.refresh">Refresh</button>
+        </div>
+        <div class="grid-2" style="grid-template-columns: 220px 1fr;">
+          <div class="card">
+            <h3 data-i18n="html.overnightReports.datesTitle">Dates</h3>
+            <div id="ovrep-dates" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+          <div class="card">
+            <div id="ovrep-deliveries" style="margin-bottom:14px;"></div>
+            <div id="ovrep-html" class="md-body"><div class="empty" data-i18n="html.overnightReports.selectPrompt">Select an overnight report.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Updates and models -->
+      <section id="panel-updates" class="panel">
+        <div class="panel-header">
+          <h2 data-i18n="html.updates.title">Updates and models</h2>
+          <div class="btn-row">
+            <span id="upd-check-times" class="muted" style="font-size:12px;"></span>
+            <button id="btn-upd-check" class="btn btn-primary btn-sm" data-i18n="html.updates.checkNow">Check now</button>
+          </div>
+        </div>
+
+        <div id="upd-progress-card" class="card" style="display:none;"></div>
+        <div id="upd-action-result" class="card" style="display:none;"></div>
+
+        <div class="card">
+          <h3 data-i18n="html.updates.providersTitle">CLI versions, qualification surfaces, and MXC sandbox eligibility</h3>
+          <div id="upd-providers-wrap"><div class="empty" data-i18n="html.common.loading">Loading…</div></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+            <h3 style="margin:0;" data-i18n="html.updates.modelsTitle">Discovered and user-added models</h3>
+            <select id="upd-models-filter" style="width:220px;">
+              <option value="all" selected data-i18n="html.updates.allProviders">All providers</option>
+              <option value="codex">codex</option>
+              <option value="claude">claude</option>
+              <option value="antigravity-claude">antigravity-claude</option>
+              <option value="antigravity-gemini">antigravity-gemini</option>
+            </select>
+          </div>
+          <div id="upd-models-wrap"><div class="empty" data-i18n="html.common.loading">Loading…</div></div>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="html.updates.addModelTitle">Add model (manual)</h3>
+          <div class="grid-3">
+            <div class="field">
+              <label class="field-label" for="add-model-provider" data-i18n="html.common.provider">Provider</label>
+              <select id="add-model-provider">
+                <option value="codex">codex</option>
+                <option value="claude">claude</option>
+                <option value="antigravity-claude">antigravity-claude</option>
+                <option value="antigravity-gemini">antigravity-gemini</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="add-model-id" data-i18n="html.updates.modelIdLabel">Model ID</label>
+              <input id="add-model-id" type="text" placeholder="e.g. gpt-6.2-sol or claude-sonnet-5-5" data-i18n-placeholder="html.updates.modelIdPlaceholder" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="add-model-efforts" data-i18n="html.updates.modelEffortsLabel">Efforts (comma-separated, blank = default)</label>
+              <input id="add-model-efforts" type="text" placeholder="low,medium,high (n/a for Antigravity)" data-i18n-placeholder="html.updates.modelEffortsPlaceholder" />
+            </div>
+          </div>
+          <button id="btn-add-model" class="btn btn-primary" data-i18n="html.updates.addModelBtn">Add model</button>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="dashboard.tab.settings">Settings</h3>
+          <div class="field" style="max-width:320px;">
+            <label class="field-label" for="setting-language" data-i18n="dashboard.settings.languageLabel">Interface language</label>
+            <select id="setting-language">
+              <option value="auto" data-i18n="common.languageAuto">Auto (OS locale)</option>
+              <option value="en">English</option>
+              <option value="tr">Türkçe</option>
+            </select>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:12px;">
+            <input id="setting-autostart" type="checkbox" />
+            <span>Start with Windows (current user only · HKCU\...\Run, off by default)</span>
+          </label>
+          <div id="setting-autostart-note" class="muted" style="font-size:12px;margin-top:6px;">
+            Build <code>dist-app/Tollkeeper.exe</code> first with <code>npm run app:build</code>.
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Explicit confirmation / Apply preview modal -->
+  <div id="modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3 id="modal-title" data-i18n="html.modal.title">Confirm</h3>
+      <div id="modal-body" class="modal-body"></div>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn" data-i18n="html.modal.cancel">Cancel</button>
+        <button id="modal-confirm" class="btn btn-primary" data-i18n="html.modal.confirm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

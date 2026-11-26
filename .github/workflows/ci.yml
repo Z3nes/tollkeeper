@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Catalog and i18n tests
+        run: npm run test:i18n
+
+      - name: Unit tests (skipping MXC and live provider tests)
+        env:
+          TOLLKEEPER_CI: "1"
+        run: npm run test:ci
+
+      - name: PII and secret scan
+        shell: pwsh
+        run: |
+          $patterns = @(
+            'C:[/\\]Users[/\\][A-Za-z0-9._-]+',
+            'sk-[A-Za-z0-9]{20,}',
+            'ghp_[A-Za-z0-9]{30,}',
+            'AKIA[0-9A-Z]{16}'
+          )
+          $files = Get-ChildItem -Recurse -File | Where-Object {
+            $_.FullName -notmatch '\\(node_modules|\.git|dist-app|\.state)\\'
+          }
+          $hits = @()
+          foreach ($p in $patterns) {
+            $m = $files | Select-String -Pattern $p -CaseSensitive:$false
+            if ($m) { $hits += $m }
+          }
+          if ($hits.Count -gt 0) {
+            $hits | ForEach-Object { Write-Error "$($_.Path):$($_.LineNumber): $($_.Line)" }
+            exit 1
+          }
+          Write-Host "PII/secret regex scan passed."

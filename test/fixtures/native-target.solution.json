@@ -1,0 +1,4 @@
+{
+  "path": "src/duration.mjs",
+  "content": "export function durationParts(totalSeconds) {\n  return {\n    minutes: Math.floor(totalSeconds / 60),\n    seconds: totalSeconds % 60,\n  };\n}\n"
+}

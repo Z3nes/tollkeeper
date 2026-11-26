@@ -1,0 +1,45 @@
+{
+  "name": "tollkeeper",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Local subscription-first CEO / Worker / Reviewer orchestrator with OS sandbox and host gatekeeping",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Z3nes/tollkeeper.git"
+  },
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
+  "os": [
+    "win32"
+  ],
+  "bin": {
+    "tollkeeper": "scripts/native-run.ts"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning scripts/native-run.ts",
+    "init": "node --disable-warning=ExperimentalWarning scripts/native-run.ts init",
+    "ui": "node --disable-warning=ExperimentalWarning scripts/launcher.ts",
+    "dashboard": "node --disable-warning=ExperimentalWarning scripts/dashboard.ts",
+    "app:build": "node --disable-warning=ExperimentalWarning scripts/build-windows-app.ts",
+    "app:shortcut": "node --disable-warning=ExperimentalWarning scripts/shortcut-windows-app.ts",
+    "native": "node --disable-warning=ExperimentalWarning scripts/native-run.ts",
+    "doctor": "node --disable-warning=ExperimentalWarning scripts/native-doctor.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "test:ci": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "test:i18n": "node --disable-warning=ExperimentalWarning --test test/i18n.test.ts",
+    "typecheck": "tsc --noEmit",
+    "providers": "node --disable-warning=ExperimentalWarning scripts/provider-versions.ts"
+  },
+  "dependencies": {
+    "ajv": "8.17.1",
+    "quickjs-emscripten": "0.31.0",
+    "sharp": "0.35.5",
+    "typescript": "5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1"
+  }
+}
