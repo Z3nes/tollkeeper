@@ -49,11 +49,21 @@ export async function startProcessWatch(o:WatchOptions):Promise<ProcessWatch> {
   let watch:ProcessWatch|undefined;
   try{
     watch=await initializeProcessWatch({executable:path.join(win,'System32','WindowsPowerShell','v1.0','powershell.exe'),
-      args:['-NoLogo','-NoProfile','-NonInteractive','-File',lease.script,'-RootPid',String(process.pid),'-StopFile',lease.stopFile,
+      args:['-NoLogo','-NoProfile','-NonInteractive','-InputFormat','None','-File',lease.script,'-RootPid',String(process.pid),'-StopFile',lease.stopFile,
         '-MaxSeconds',String(Math.ceil(o.timeoutMs/1000)+60),'-ProtocolNonce',nonce,'-HostTempRoot',lease.root],
-      cwd:lease.root,env:{SystemRoot:win,WINDIR:win,PATH:path.join(win,'System32'),TEMP:lease.temp,TMP:lease.temp,
+      cwd:lease.root,env:{
+        SystemRoot:win,WINDIR:win,
+        SystemDrive:process.env.SystemDrive??win.slice(0,2),
+        ComSpec:process.env.ComSpec??path.join(win,'System32','cmd.exe'),
+        PATH:path.join(win,'System32'),
+        PATHEXT:process.env.PATHEXT??'.COM;.EXE;.BAT;.CMD',
         PSModulePath:path.join(win,'System32','WindowsPowerShell','v1.0','Modules'),
-        ...(process.env.LOCALAPPDATA?{LOCALAPPDATA:process.env.LOCALAPPDATA}:{})},
+        ...(process.env.USERPROFILE?{USERPROFILE:process.env.USERPROFILE}:{}),
+        ...(process.env.APPDATA?{APPDATA:process.env.APPDATA}:{}),
+        ...(process.env.LOCALAPPDATA?{LOCALAPPDATA:process.env.LOCALAPPDATA}:{}),
+        ...(process.env.ProgramFiles?{ProgramFiles:process.env.ProgramFiles}:{}),
+        TEMP:lease.temp,TMP:lease.temp,
+      },
       signal:o.signal}, {nonce,stopFile:lease.stopFile,rootPid:process.pid,initializationMs:o.initializationMs??30000,timeoutMs:o.timeoutMs+60000});
     lease.assertIntact();
     const initialized=watch;

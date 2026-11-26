@@ -118,7 +118,7 @@ test('C3B: a weakened directory ACL is refused even when its path identity is un
 test('C3B: interrupted secure allocation retains partial resources rather than assuming ownership',{timeout:30000},t=>{
   const f=fixture(),run=childProcess.execFileSync;let allocated='';
   const m=t.mock.method(childProcess,'execFileSync',((exe:any,args:any,o:any)=>{
-    const spec=JSON.parse(o.input);allocated=spec.root;const output=(run as any)(exe,args,o);throw Error('interrupted after create: '+String(output).length);
+    const spec=JSON.parse(o.env?.TOLLKEEPER_ACL_SPEC??o.input);allocated=spec.root;const output=(run as any)(exe,args,o);throw Error('interrupted after create: '+String(output).length);
   }) as unknown as typeof run);syncBuiltinESMExports();
   try{
     assert.throws(()=>f.allocate(),code('PROCESS_WATCH_TEMP_ACL'));assert(allocated);assert(fs.existsSync(allocated));
