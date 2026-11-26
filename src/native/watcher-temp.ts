@@ -114,7 +114,7 @@ function windowsAcl(root:string,create:boolean):void {
       {encoding:'utf8',timeout:15000,maxBuffer:65536,windowsHide:true,
         env:hostPowerShellEnv({TOLLKEEPER_ACL_SPEC:JSON.stringify({root,create})}),stdio:['ignore','pipe','pipe']});
     if(output.trim()!=='HOST_WATCH_TEMP_OK')fail('PROCESS_WATCH_TEMP_ACL');
-  }catch{fail('PROCESS_WATCH_TEMP_ACL');}
+  }catch(e){if(e instanceof SafeError)throw e;const err=new SafeError('PROCESS_WATCH_TEMP_ACL',t("watcherTemp.1"));(err as any).cause=String((e as any)?.stderr??(e as any)?.message??e).slice(0,400);throw err;}
 }
 
 /** A private lease owns exactly one fresh invocation directory. No caller-selected TEMP root or reuse API. */
@@ -158,7 +158,7 @@ export class HostWatcherTemp {
       const visit=(p:string)=>{plain(p);const s=fs.lstatSync(p);if(s.isDirectory())for(const n of fs.readdirSync(p))visit(path.join(p,n));else if(!s.isFile()||s.nlink!==1)fail('PROCESS_WATCH_TEMP_IDENTITY');};
       visit(this.root);
       if(path.dirname(this.root)!==cache||!/^host-watch-[a-f0-9-]{36}$/.test(path.basename(this.root)))fail('PROCESS_WATCH_TEMP_IDENTITY');
-      fs.rmSync(this.root,{recursive:true});this.#removed=true;
-    }catch{fail('PROCESS_WATCH_TEMP_CLEANUP');}
+      fs.rmSync(this.root,{recursive:true,maxRetries:5,retryDelay:100});this.#removed=true;
+    }catch(e){const err=new SafeError('PROCESS_WATCH_TEMP_CLEANUP',t("watcherTemp.1"));(err as any).cause=e;throw err;}
   }
 }

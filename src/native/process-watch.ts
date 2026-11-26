@@ -59,7 +59,9 @@ export async function startProcessWatch(o:WatchOptions):Promise<ProcessWatch> {
       dispose:async()=>{await initialized.dispose();lease.dispose(true);}};
   }catch(e){
     if(watch)await watch.dispose();
-    lease.dispose(!(e instanceof SafeError&&e.code==='CLEANUP_UNVERIFIED'));throw e;
+    try{lease.dispose(!(e instanceof SafeError&&e.code==='CLEANUP_UNVERIFIED'));}
+    catch(cleanupErr){if(cleanupErr&&typeof cleanupErr==='object')(cleanupErr as any).initialCause=e;throw cleanupErr;}
+    throw e;
   }
 }
 
