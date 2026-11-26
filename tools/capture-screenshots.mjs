@@ -237,11 +237,15 @@ async function main() {
       { timeoutMs: 20_000, label: 'dashboard ready in English' },
     );
 
-    // Ensure no non-demo personal project chips appear in the screenshot.
+    // Ensure no non-demo personal project chips or absolute repo paths appear in the screenshot.
     await cdp.eval(`(() => {
       document.querySelectorAll('#nt-recent-chips > .chip').forEach((el) => {
         if (!el.classList.contains('chip-demo')) el.remove();
       });
+      const demo = document.querySelector('#nt-recent-chips .chip-demo');
+      if (demo && /native-target$/i.test(demo.textContent || '')) {
+        demo.textContent = 'test\\\\fixtures\\\\native-target';
+      }
     })()`);
     await sleep(250);
 
@@ -250,7 +254,47 @@ async function main() {
     const size1 = await saveOptimizedPng(shot1.data, path.join(OUT_DIR, 'new-task.png'));
     console.log(`Saved docs/images/new-task.png (${(size1 / 1024).toFixed(1)} KB)`);
 
-    // 4. providers.png (cropped to the CEO / Worker / Reviewer provider block)
+    // 4. providers.png (cropped to the CEO / Worker / Reviewer provider block with 3 distinct providers selected)
+    const providerSelection = await cdp.eval(`(() => {
+      const picks = [
+        { role: 'ceo', candidates: ['codex'] },
+        { role: 'worker', candidates: ['claude'] },
+        { role: 'reviewer', candidates: ['antigravity-gemini', 'antigravity-claude'] },
+      ];
+      const report = {};
+      for (const { role, candidates } of picks) {
+        const sel = document.getElementById('nt-' + role);
+        const options = [...sel.options].filter((o) => !o.disabled).map((o) => o.value);
+        const chosen = candidates.find((c) => options.includes(c)) || null;
+        if (chosen) {
+          sel.value = chosen;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        const modSel = document.getElementById('nt-' + role + '-model');
+        const effSel = document.getElementById('nt-' + role + '-effort');
+        report[role] = {
+          chosen,
+          model: modSel?.value || null,
+          modelOptions: modSel ? [...modSel.options].filter((o) => !o.disabled).map((o) => o.value) : [],
+          effort: effSel?.value || null,
+          available: options,
+        };
+      }
+      return report;
+    })()`);
+    const missingProviders = Object.entries(providerSelection)
+      .filter(([, info]) => !info.chosen)
+      .map(([role]) => role);
+    if (missingProviders.length > 0) {
+      console.warn(`Warning: could not select requested provider option for: ${missingProviders.join(', ')}`);
+    } else {
+      console.log(
+        'Selected providers for providers.png:',
+        Object.entries(providerSelection).map(([r, i]) => `${r}=${i.chosen}(model=${i.model},effort=${i.effort})`).join(', '),
+      );
+    }
+    await sleep(150);
+
     const provRect = await cdp.eval(`(() => {
       const el = document.getElementById('nt-role-providers');
       const r = el.getBoundingClientRect();
@@ -270,79 +314,113 @@ async function main() {
     const size4 = await saveOptimizedPng(shot4.data, path.join(OUT_DIR, 'providers.png'));
     console.log(`Saved docs/images/providers.png (${(size4 / 1024).toFixed(1)} KB)`);
 
-    // Start the scripted dry run via the dashboard's own UI against test\fixtures\native-target
+    // Reset role selectors back to auto before running the scripted dry run.
     await cdp.eval(`(() => {
-      document.querySelector('#nt-recent-chips .chip-demo').click();
-      const goal = document.getElementById('nt-goal');
-      goal.value = 'Fix the bug that makes the duration tests fail.';
-      goal.dispatchEvent(new Event('input', { bubbles: true }));
+      for (const role of ['ceo', 'worker', 'reviewer']) {
+        const sel = document.getElementById('nt-' + role);
+        sel.value = 'auto';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     })()`);
 
-    await waitFor(
-      () => cdp.eval(`Boolean(document.querySelector('#nt-project-msg.ok'))`),
-      { timeoutMs: 10_000, label: 'demo project validation' },
-    );
-
-    await cdp.eval(`document.getElementById('btn-run-scripted').click()`);
-
-    // 2. dashboard-running.png: wait until Live Run is active and phases show role progress
-    let capturedRunning = false;
-    const runDeadline = Date.now() + 90_000;
-    while (Date.now() < runDeadline) {
-      const state = await cdp.eval(`(() => {
-        const active = document.getElementById('panel-live-run')?.classList.contains('active');
-        const badge = document.getElementById('live-status-badge')?.textContent?.trim() || '';
-        const role = document.getElementById('live-role')?.textContent?.trim() || '';
-        const phases = [...document.querySelectorAll('#live-phases .log-line')].map((n) => n.textContent || '');
-        const hasCeo = phases.some((l) => /CEO/i.test(l));
-        const hasWorker = phases.some((l) => /Worker/i.test(l));
-        const hasReviewer = phases.some((l) => /Reviewer/i.test(l));
-        const summaryVisible = document.getElementById('live-summary-card')?.style.display !== 'none';
-        return { active, badge, role, phaseCount: phases.length, hasCeo, hasWorker, hasReviewer, summaryVisible };
+    // 2 & 3. Start the scripted dry run via the dashboard's own UI against test\fixtures\native-target
+    try {
+      await cdp.eval(`(() => {
+        document.querySelector('#nt-recent-chips .chip-demo').click();
+        const goal = document.getElementById('nt-goal');
+        goal.value = 'Fix the bug that makes the duration tests fail.';
+        goal.dispatchEvent(new Event('input', { bubbles: true }));
       })()`);
 
-      // Prefer capturing when CEO + Worker (or Reviewer) are visible while still running
-      if (state.active && state.badge === 'running' && !capturedRunning && state.hasCeo && (state.hasWorker || state.hasReviewer)) {
-        // Normalize any absolute path of the demo fixture in #live-project to the relative fixture path for privacy
-        await cdp.eval(`(() => {
-          const el = document.getElementById('live-project');
-          if (el && /native-target$/i.test(el.textContent || '')) {
-            el.textContent = 'test\\\\fixtures\\\\native-target';
-          }
-        })()`);
-        const shot2 = await cdp.send('Page.captureScreenshot', { format: 'png' });
-        const size2 = await saveOptimizedPng(shot2.data, path.join(OUT_DIR, 'dashboard-running.png'));
-        console.log(`Saved docs/images/dashboard-running.png (${(size2 / 1024).toFixed(1)} KB) [role=${state.role}, phases=${state.phaseCount}]`);
-        capturedRunning = true;
-      }
+      await waitFor(
+        () => cdp.eval(`Boolean(document.querySelector('#nt-project-msg.ok'))`),
+        { timeoutMs: 10_000, label: 'demo project validation' },
+      );
 
-      if (state.active && state.badge && state.badge !== 'running' && state.summaryVisible) {
-        if (state.badge === 'failed') {
-          console.warn('Skipped dashboard-complete.png because the scripted dry run failed (e.g. nested AppContainer 0xC0000142). Run this script from a normal Windows PowerShell terminal.');
-          break;
+      await cdp.eval(`document.getElementById('btn-run-scripted').click()`);
+
+      // Wait briefly to confirm the Live Run panel opened and a run actually started.
+      const started = await waitFor(
+        () => cdp.eval(`(() => {
+          const active = document.getElementById('panel-live-run')?.classList.contains('active');
+          const toastErr = document.querySelector('#toast.show.err')?.textContent?.trim() || '';
+          if (toastErr) return { ok: false, error: toastErr };
+          if (active) return { ok: true };
+          return null;
+        })()`),
+        { timeoutMs: 10_000, label: 'scripted dry run start' },
+      );
+
+      if (!started.ok) {
+        console.warn(`Skipped dashboard-running.png and dashboard-complete.png: scripted dry run failed to start (${started.error}).`);
+      } else {
+        // 2. dashboard-running.png: wait until Live Run is active and phases show role progress
+        let capturedRunning = false;
+        let capturedComplete = false;
+        let runFailed = false;
+        const runDeadline = Date.now() + 90_000;
+        while (Date.now() < runDeadline) {
+          const state = await cdp.eval(`(() => {
+            const active = document.getElementById('panel-live-run')?.classList.contains('active');
+            const badge = document.getElementById('live-status-badge')?.textContent?.trim() || '';
+            const role = document.getElementById('live-role')?.textContent?.trim() || '';
+            const phases = [...document.querySelectorAll('#live-phases .log-line')].map((n) => n.textContent || '');
+            const hasCeo = phases.some((l) => /CEO/i.test(l));
+            const hasWorker = phases.some((l) => /Worker/i.test(l));
+            const hasReviewer = phases.some((l) => /Reviewer/i.test(l));
+            const summaryVisible = document.getElementById('live-summary-card')?.style.display !== 'none';
+            return { active, badge, role, phaseCount: phases.length, hasCeo, hasWorker, hasReviewer, summaryVisible };
+          })()`);
+
+          // Prefer capturing when CEO + Worker (or Reviewer) are visible while still running
+          if (state.active && state.badge === 'running' && !capturedRunning && state.hasCeo && (state.hasWorker || state.hasReviewer)) {
+            await cdp.eval(`(() => {
+              const el = document.getElementById('live-project');
+              if (el && /native-target$/i.test(el.textContent || '')) {
+                el.textContent = 'test\\\\fixtures\\\\native-target';
+              }
+            })()`);
+            const shot2 = await cdp.send('Page.captureScreenshot', { format: 'png' });
+            const size2 = await saveOptimizedPng(shot2.data, path.join(OUT_DIR, 'dashboard-running.png'));
+            console.log(`Saved docs/images/dashboard-running.png (${(size2 / 1024).toFixed(1)} KB) [role=${state.role}, phases=${state.phaseCount}]`);
+            capturedRunning = true;
+          }
+
+          if (state.active && state.badge && state.badge !== 'running' && state.summaryVisible) {
+            if (state.badge === 'failed') {
+              runFailed = true;
+              console.warn('Skipped dashboard-running.png and dashboard-complete.png: scripted dry run failed (e.g. nested AppContainer 0xC0000142). Run this script from a normal Windows PowerShell terminal.');
+              break;
+            }
+            await cdp.eval(`(() => {
+              const el = document.getElementById('live-project');
+              if (el && /native-target$/i.test(el.textContent || '')) {
+                el.textContent = 'test\\\\fixtures\\\\native-target';
+              }
+              const sum = document.getElementById('live-summary');
+              if (sum && sum.textContent) {
+                sum.textContent = sum.textContent.replace(/[A-Za-z]:\\\\[^\\s]*?(test\\\\fixtures\\\\native-target)/gi, '$1');
+              }
+            })()`);
+            await sleep(250);
+            const shot3 = await cdp.send('Page.captureScreenshot', { format: 'png' });
+            const size3 = await saveOptimizedPng(shot3.data, path.join(OUT_DIR, 'dashboard-complete.png'));
+            console.log(`Saved docs/images/dashboard-complete.png (${(size3 / 1024).toFixed(1)} KB) [status=${state.badge}, phases=${state.phaseCount}]`);
+            capturedComplete = true;
+            break;
+          }
+
+          await sleep(250);
         }
-        await cdp.eval(`(() => {
-          const el = document.getElementById('live-project');
-          if (el && /native-target$/i.test(el.textContent || '')) {
-            el.textContent = 'test\\\\fixtures\\\\native-target';
-          }
-          const sum = document.getElementById('live-summary');
-          if (sum && sum.textContent) {
-            sum.textContent = sum.textContent.replace(/[A-Za-z]:\\\\[^\\s]*?(test\\\\fixtures\\\\native-target)/gi, '$1');
-          }
-        })()`);
-        await sleep(250);
-        const shot3 = await cdp.send('Page.captureScreenshot', { format: 'png' });
-        const size3 = await saveOptimizedPng(shot3.data, path.join(OUT_DIR, 'dashboard-complete.png'));
-        console.log(`Saved docs/images/dashboard-complete.png (${(size3 / 1024).toFixed(1)} KB) [status=${state.badge}, phases=${state.phaseCount}]`);
-        break;
+
+        if (!runFailed && !capturedRunning && capturedComplete) {
+          console.warn('Warning: run finished before a mid-run running state with CEO+Worker was observed.');
+        } else if (!runFailed && !capturedRunning && !capturedComplete) {
+          console.warn('Skipped dashboard-running.png and dashboard-complete.png: scripted dry run did not complete within timeout.');
+        }
       }
-
-      await sleep(250);
-    }
-
-    if (!capturedRunning) {
-      console.warn('Warning: run finished before a mid-run running state with CEO+Worker was observed.');
+    } catch (runErr) {
+      console.warn(`Skipped dashboard-running.png and dashboard-complete.png: ${runErr instanceof Error ? runErr.message : String(runErr)} (new-task.png and providers.png were still saved).`);
     }
   } finally {
     cdp?.close();
