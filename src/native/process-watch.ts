@@ -51,7 +51,9 @@ export async function startProcessWatch(o:WatchOptions):Promise<ProcessWatch> {
     watch=await initializeProcessWatch({executable:path.join(win,'System32','WindowsPowerShell','v1.0','powershell.exe'),
       args:['-NoLogo','-NoProfile','-NonInteractive','-File',lease.script,'-RootPid',String(process.pid),'-StopFile',lease.stopFile,
         '-MaxSeconds',String(Math.ceil(o.timeoutMs/1000)+60),'-ProtocolNonce',nonce,'-HostTempRoot',lease.root],
-      cwd:lease.root,env:{SystemRoot:win,WINDIR:win,PATH:path.join(win,'System32'),TEMP:lease.temp,TMP:lease.temp},
+      cwd:lease.root,env:{SystemRoot:win,WINDIR:win,PATH:path.join(win,'System32'),TEMP:lease.temp,TMP:lease.temp,
+        PSModulePath:path.join(win,'System32','WindowsPowerShell','v1.0','Modules'),
+        ...(process.env.LOCALAPPDATA?{LOCALAPPDATA:process.env.LOCALAPPDATA}:{})},
       signal:o.signal}, {nonce,stopFile:lease.stopFile,rootPid:process.pid,initializationMs:o.initializationMs??30000,timeoutMs:o.timeoutMs+60000});
     lease.assertIntact();
     const initialized=watch;

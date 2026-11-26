@@ -71,7 +71,7 @@ test('removing a Host tree never follows a junction out of it',()=>within(root=>
 // A file held open without FILE_SHARE_DELETE, as a scanner or indexer may hold a just-written file, until the holder ends.
 const POWERSHELL=path.join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
 async function holdWithoutShareDelete(file:string,ms:number){
-  const child=spawn(POWERSHELL,['-NoProfile','-NonInteractive','-Command',"$f=[System.IO.File]::Open($env:HELD_FILE,'Open','Read','ReadWrite');[Console]::Out.WriteLine('open');Start-Sleep -Milliseconds "+ms+';$f.Close()'],
+  const child=spawn(POWERSHELL,['-NoProfile','-NonInteractive','-Command',"$f=[System.IO.File]::Open($env:HELD_FILE,'Open','Read','ReadWrite');[Console]::Out.WriteLine('open');[System.Threading.Thread]::Sleep("+ms+');$f.Close()'],
     {env:{SystemRoot:process.env.SystemRoot,HELD_FILE:file},stdio:['ignore','pipe','ignore'],windowsHide:true});
   const ended=new Promise<void>(resolve=>child.once('close',()=>resolve()));
   await Promise.race([once(child.stdout!,'data'),ended.then(()=>{throw new Error('the holder ended before it opened the file');})]);

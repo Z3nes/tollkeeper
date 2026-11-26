@@ -99,8 +99,10 @@ function windowsAcl(root:string,create:boolean):void {
   try{
     const output=execFileSync(path.join(win,'System32/WindowsPowerShell/v1.0/powershell.exe'),
       ['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(aclScript,'utf16le').toString('base64')],
-      {input:JSON.stringify({root,create}),encoding:'utf8',timeout:10000,maxBuffer:65536,windowsHide:true,
-        env:{SystemRoot:win,WINDIR:win,PATH:path.join(win,'System32')},stdio:['pipe','pipe','pipe']});
+      {input:JSON.stringify({root,create}),encoding:'utf8',timeout:15000,maxBuffer:65536,windowsHide:true,
+        env:{SystemRoot:win,WINDIR:win,PATH:path.join(win,'System32'),
+          PSModulePath:path.join(win,'System32','WindowsPowerShell','v1.0','Modules'),
+          ...(process.env.LOCALAPPDATA?{LOCALAPPDATA:process.env.LOCALAPPDATA}:{})},stdio:['pipe','pipe','pipe']});
     if(output.trim()!=='HOST_WATCH_TEMP_OK')fail('PROCESS_WATCH_TEMP_ACL');
   }catch{fail('PROCESS_WATCH_TEMP_ACL');}
 }
