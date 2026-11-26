@@ -48,6 +48,7 @@ function content(file:string):{bytes:Buffer;identity:string} {
 // implicit WRITE_DAC. Only this Windows user and SYSTEM receive full control. No global/profile settings are changed.
 const aclScript=String.raw`
 $ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
 $spec=$env:TOLLKEEPER_ACL_SPEC | ConvertFrom-Json
 $id=[Security.Principal.WindowsIdentity]::GetCurrent()
 $sid=$id.User.Value
@@ -91,7 +92,7 @@ while($pending.Count) {
     $_.IdentityReference.Value+':'+[string]$_.AccessControlType+':'+[int]$_.FileSystemRights
   } | Sort-Object)
   $wanted=@('S-1-15-2-1:Deny:2032127','S-1-15-2-2:Deny:2032127','S-1-3-4:Allow:131072','S-1-5-18:Allow:2032127',($sid+':Allow:2032127')) | Sort-Object
-  if(($keys -join '|') -cne ($wanted -join '|')) { throw 'ARTIFACT_ACL' }
+  if(($keys -join '|') -cne ($wanted -join '|')) { throw ('ARTIFACT_ACL:'+[IO.Path]::GetFileName($p)+':'+($keys -join '|')) }
   if($isDir) { foreach($entry in [IO.Directory]::EnumerateFileSystemEntries($p)) { $pending.Enqueue($entry) } }
 }
 [Console]::Out.WriteLine('HOST_WATCH_TEMP_OK')
