@@ -19,7 +19,7 @@ import {verifyWorkspace} from '../src/native/verification.ts';
 import {SCRATCH_DIRECTORIES} from '../src/native/sandbox-profile.ts';
 
 test('the agent copy and host_run expose no private inputs while Host verification can import them',async t=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'agent-exclude-'));
+  const root=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'agent-exclude-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const source=path.join(root,'original'),workspace=path.join(root,'workspace'),scratch=path.join(root,'scratch');
   const privacy={patterns:['src/assets/hero-portrait*','**/*portrait*.txt'],privateInputs:path.join(root,'private-inputs')};
@@ -63,7 +63,7 @@ test('the agent copy and host_run expose no private inputs while Host verificati
 });
 
 test('an agent resolves a large PNG import and cold Host AVIF verification uses only the original',async t=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'agent-asset-build-'));
+  const root=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'agent-asset-build-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const source=path.join(root,'original'),workspace=path.join(root,'agent'),scratch=path.join(root,'scratch');
   const asset='src/assets/hero-portrait.png';
@@ -163,7 +163,7 @@ test('an agent resolves a large PNG import and cold Host AVIF verification uses 
 });
 
 test('raster stand-ins retain the extension, dimensions and alpha using only neutral grey pixels',async t=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'stand-in-formats-'));
+  const root=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'stand-in-formats-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const source=path.join(root,'source'),workspace=path.join(root,'workspace');
   const privacy={patterns:['images/**'],privateInputs:path.join(root,'private-inputs')};

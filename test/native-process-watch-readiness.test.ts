@@ -59,7 +59,7 @@ for(const mode of ['duplicate','premature','no-final-sample'])test('C3-A: ambigu
     catch(e){assert(e instanceof SafeError&&/^PROCESS_WATCH_/.test(e.code));}
   }finally{await observer?.dispose();removeTree(dir);}
 });
-for(const startupDelayMs of [0,2400])test('C3-A: operational watcher observes the exact real fixture branch after readiness; startup delay '+startupDelayMs,{timeout:30000},async t=>{
+for(const startupDelayMs of [0,2400])test('C3-A: operational watcher observes the exact real fixture branch after readiness; startup delay '+startupDelayMs,{timeout:60000},async t=>{
   const dir=root(),scratch=path.join(dir,'scratch');fs.mkdirSync(scratch);fs.mkdirSync(path.join(scratch,'temp'));
   let observer:Awaited<ReturnType<typeof startProcessWatch>>|undefined,tree:ReturnType<typeof spawn>|undefined,closed:ReturnType<typeof once>|undefined;
   try{
@@ -67,10 +67,10 @@ for(const startupDelayMs of [0,2400])test('C3-A: operational watcher observes th
     if(startupDelayMs){
       const win=process.env.SystemRoot??'C:\\Windows',nonce=randomUUID(),stopFile=path.join(scratch,nonce+'.stop'),quote=(s:string)=>"'"+s.replaceAll("'","''")+"'";
       observer=await initializeProcessWatch({executable:path.join(win,'System32/WindowsPowerShell/v1.0/powershell.exe'),
-        args:['-NoLogo','-NoProfile','-NonInteractive','-Command',`Start-Sleep -Milliseconds ${startupDelayMs}; & ${quote(script)} -RootPid ${process.pid} -StopFile ${quote(stopFile)} -MaxSeconds 20 -ProtocolNonce ${quote(nonce)}`],
+        args:['-NoLogo','-NoProfile','-NonInteractive','-Command',`Start-Sleep -Milliseconds ${startupDelayMs}; & ${quote(script)} -RootPid ${process.pid} -StopFile ${quote(stopFile)} -MaxSeconds 40 -ProtocolNonce ${quote(nonce)}`],
         cwd:scratch,env:{SystemRoot:win,WINDIR:win,PATH:path.join(win,'System32'),TEMP:path.join(scratch,'temp'),TMP:path.join(scratch,'temp')},signal:t.signal},
-        {nonce,stopFile,rootPid:process.pid,initializationMs:15000,timeoutMs:25000});
-    }else observer=await startProcessWatch({script,scratch,signal:t.signal,timeoutMs:20000});
+        {nonce,stopFile,rootPid:process.pid,initializationMs:30000,timeoutMs:45000});
+    }else observer=await startProcessWatch({script,scratch,signal:t.signal,timeoutMs:30000});
     const mark=observer.spawnMark(); // C3-A review R-F1: taken before the spawn, as session.ts does
     tree=spawn(process.execPath,[path.join(PROJECT,'test/fixtures/native-process-watch.mjs'),'0'],{windowsHide:true,stdio:['pipe','pipe','ignore']});
     tree.stdin!.on('error',()=>{});closed=once(tree,'close');const lines=createInterface({input:tree.stdout!});

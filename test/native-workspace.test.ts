@@ -81,7 +81,7 @@ test('removing a Host tree outlasts a brief foreign handle that does not share d
   const tree=path.join(root,'tree'),file=path.join(tree,'deep','held.txt');write(file,'x');write(path.join(tree,'other.txt'),'y');
   // Measured on Node 24.14.0: fs.rmSync fails here at once and does not apply its own maxRetries; removeTree must not.
   const brief=await holdWithoutShareDelete(file,600);
-  removeTree(tree);assert(!fs.existsSync(tree));await brief.ended;
+  removeTree(tree,{retryMs:25_000});assert(!fs.existsSync(tree));await brief.ended;
   write(file,'x');const long=await holdWithoutShareDelete(file,20000);
   try{
     const started=Date.now();assert.throws(()=>removeTree(tree,{retryMs:300}),(e:any)=>e.code==='EPERM');

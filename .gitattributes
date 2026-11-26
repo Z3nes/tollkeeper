@@ -1,0 +1,13 @@
+# Keep LF line endings across all platforms so integrity hashes (e.g. scripts/native-process-watch.ps1)
+# and line-oriented test fixtures are identical on Windows, macOS, and Linux checkouts.
+* text=auto eol=lf
+scripts/native-process-watch.ps1 text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.exe binary
+*.zip binary

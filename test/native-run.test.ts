@@ -75,7 +75,7 @@ test('scripted native demo delivers a verified patch and leaves an existing Code
   });
 
 test('scripted demo setup runs from an empty .state with project=PROJECT and resolves native-process-watch.ps1', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-demo-clean-'));
+  const tmp = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'tk-demo-clean-'));
   let ledger: NativeGrantState | null = null;
   try {
     const source = path.join(tmp, 'target');

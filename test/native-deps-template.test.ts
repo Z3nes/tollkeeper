@@ -22,7 +22,7 @@ import {installRunDependencies,runDependencyCommand} from '../src/native/project
 import {formatDependencySummary} from '../src/native/progress.ts';
 
 function tempDir(t:TestContext):string {
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ao-deps-tpl-'));
+  const dir=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'ao-deps-tpl-'));
   t.after(()=>removeTree(dir));
   return dir;
 }
