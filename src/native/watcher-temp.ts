@@ -53,6 +53,7 @@ $spec=$env:TOLLKEEPER_ACL_SPEC | ConvertFrom-Json
 $id=[Security.Principal.WindowsIdentity]::GetCurrent()
 $sid=$id.User.Value
 $tokenOwner=$id.Owner.Value
+$isAdmin=([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $sddl='O:'+$sid+'D:P(D;OICI;FA;;;S-1-15-2-1)(D;OICI;FA;;;S-1-15-2-2)(A;OICI;RC;;;OW)(A;OICI;FA;;;SY)(A;OICI;FA;;;'+$sid+')'
 $security=New-Object Security.AccessControl.DirectorySecurity
 $security.SetSecurityDescriptorSddlForm($sddl)
@@ -92,9 +93,10 @@ while($pending.Count) {
     $_.IdentityReference.Value+':'+[string]$_.AccessControlType+':'+[int]$_.FileSystemRights
   } | Sort-Object)
   $wanted=@('S-1-15-2-1:Deny:2032127','S-1-15-2-2:Deny:2032127','S-1-3-4:Allow:131072','S-1-5-18:Allow:2032127',($sid+':Allow:2032127')) | Sort-Object
-  $compilerAcl=if($tokenOwner -cne $sid -and $p.StartsWith([IO.Path]::Combine([string]$spec.root,'temp')+'\', [StringComparison]::OrdinalIgnoreCase)){
-    @($sid+':Deny:65536',$tokenOwner+':Allow:2032127') | Sort-Object
-  }else{@()}
+  $compilerAcl=@()
+  if($isAdmin -and $p.StartsWith([IO.Path]::Combine([string]$spec.root,'temp')+'\', [StringComparison]::OrdinalIgnoreCase)){
+    $compilerAcl=@(($sid+':Deny:65536'),'S-1-5-32-544:Allow:2032127') | Sort-Object
+  }
   $joined=$keys -join '|'
   if($joined -cne ($wanted -join '|') -and (-not $compilerAcl.Count -or $joined -cne ($compilerAcl -join '|'))) { throw ('ARTIFACT_ACL:'+[IO.Path]::GetFileName($p)+':'+$joined) }
   if($isDir) { foreach($entry in [IO.Directory]::EnumerateFileSystemEntries($p)) { $pending.Enqueue($entry) } }
