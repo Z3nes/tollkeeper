@@ -1685,7 +1685,7 @@ export function formatModelsListTr(catalog:ModelCatalogFile):string {
     const items=catalog.models.filter(m=>m.provider===provider);
     lines.push('',t('catalog.providerHeader',{provider,enabled:items.filter(m=>m.status==='enabled').length,total:items.length,families:provFamilies.length}));
     if(catalog.discoveryNotes[provider]){
-      lines.push(`  Not: ${catalog.discoveryNotes[provider]}`);
+      lines.push(t('catalog.noteLine', { note: catalog.discoveryNotes[provider] }));
     }
     if(!provFamilies.length){
       lines.push('  (model yok)');

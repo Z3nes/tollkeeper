@@ -149,9 +149,9 @@ export function formatDurationTr(ms:number):string {
   const hours=Math.floor(totalSec/3600);
   const mins=Math.floor((totalSec%3600)/60);
   const secs=totalSec%60;
-  if(hours>0)return `${hours} sa ${mins} dk ${secs} sn`;
-  if(mins>0)return `${mins} dk ${secs} sn`;
-  return `${secs} sn`;
+  if(hours>0)return t('overnight.durHMS', { hours, mins, secs });
+  if(mins>0)return t('overnight.durMS', { mins, secs });
+  return t('overnight.durS', { secs });
 }
 
 /**
@@ -259,7 +259,7 @@ const stopReasonTr=(reason:OvernightStopReason|'IN_PROGRESS'):string=>{
     case 'DEADLINE_REACHED':return t("overnight.6");
     case 'CIRCUIT_BREAKER':return t("overnight.7", { p0: CIRCUIT_BREAKER_LIMIT });
     case 'ABORTED':return t("overnight.8");
-    default:return 'Devam ediyor';
+    default:return t("overnight.inProgress");
   }
 };
 
@@ -274,11 +274,11 @@ export function formatOvernightSummary(input:OvernightSummaryInput):string {
     t("overnight.9", { p0: input.date }),
     '',
     t("overnight.10", { p0: formatLocalDateTime(input.startedAt) }),
-    t("overnight.11", { p0: input.finishedAt?formatLocalDateTime(input.finishedAt):'devam ediyor' }),
+    t("overnight.11", { p0: input.finishedAt?formatLocalDateTime(input.finishedAt):t("overnight.inProgressLower") }),
     t("overnight.12", { p0: formatDurationTr(totalDurationMs) }),
-    `- **Durum / Durdurma nedeni:** ${stopReasonTr(input.stopReason)}`,
+    t("overnight.statusLine", { reason: stopReasonTr(input.stopReason) }),
     t("overnight.13", { p0: reservesText }),
-    t("overnight.14", { p0: input.keepAwakeActive?'evet (SetThreadExecutionState)':t("overnight.15") }),
+    t("overnight.14", { p0: input.keepAwakeActive?t("overnight.keepAwakeYes"):t("overnight.15") }),
   ];
 
   if(input.simulatedQuota&&Object.keys(input.simulatedQuota).length){
@@ -301,8 +301,8 @@ export function formatOvernightSummary(input:OvernightSummaryInput):string {
       const projName=path.basename(item.options.project)||item.options.project;
       const simTag=item.simulated?t("overnight.21"):'';
       lines.push(`### ${item.id} — ${projName} (${item.status}${simTag})`);
-      lines.push(`- **Hedef:** ${item.options.goal.replace(/\s+/g,' ').trim()}`);
-      lines.push(`- **Proje:** \`${item.options.project}\``);
+      lines.push(t("overnight.goalLine", { goal: item.options.goal.replace(/\s+/g,' ').trim() }));
+      lines.push(t("overnight.projectLine", { project: item.options.project }));
       const outcomeText=
         item.lastOutcome==='completed_without_ceo_review'
           ?t("overnight.22")
@@ -333,14 +333,14 @@ export function formatOvernightSummary(input:OvernightSummaryInput):string {
       if(item.waits.length){
         const waitTexts=item.waits.map(w=>{
           const fromStr=formatLocalDateTime(w.from);
-          const toStr=w.to?formatLocalDateTime(w.to):'bekliyor';
+          const toStr=w.to?formatLocalDateTime(w.to):t("overnight.waiting");
           const dur=w.to?` (${formatDurationTr(Math.max(0,Date.parse(w.to)-Date.parse(w.from)))})`:'';
           const tag=w.simulated?t("overnight.21"):'';
           return `${fromStr} → ${toStr}${dur}${tag}`;
         });
-        lines.push(`- **Kota beklemeleri:** ${waitTexts.join('; ')}`);
+        lines.push(t("overnight.quotaWaitsLine", { waits: waitTexts.join('; ') }));
       }else{
-        lines.push('- **Kota beklemeleri:** yok');
+        lines.push(t("overnight.quotaWaitsNone"));
       }
       if((item.skippedCompletedSessions??0)>0){
         lines.push(t("overnight.30", { p0: item.skippedCompletedSessions }));
@@ -355,9 +355,9 @@ export function formatOvernightSummary(input:OvernightSummaryInput):string {
         lines.push(t("overnight.33"));
       }
       if(item.status==='completed'&&item.runId&&item.diffPath){
-        lines.push(`- **Uygulama komutu:** \`npm start -- apply ${item.runId}\``);
+        lines.push(t("overnight.applyCmdLine", { runId: item.runId }));
       }else{
-        lines.push('- **Uygulama komutu:** uygulanabilir teslim yok');
+        lines.push(t("overnight.applyCmdNone"));
       }
       lines.push('');
     }
@@ -391,12 +391,12 @@ export function formatOvernightSummary(input:OvernightSummaryInput):string {
   const totalSkippedSessions=relevantItems.reduce((sum,i)=>sum+(i.skippedCompletedSessions??0),0);
   const remainingQueuedCount=input.items.filter(i=>i.status==='queued').length;
 
-  lines.push('## Toplamlar', '');
+  lines.push(t("overnight.totalsHeading"), '');
   lines.push(t("overnight.34", { p0: relevantItems.length, p1: counts.completed, p2: counts.escalated, p3: counts.failed, p4: counts.waiting_quota, p5: counts.interrupted }));
   lines.push(t("overnight.35", { p0: remainingQueuedCount }));
   lines.push(t("overnight.36", { p0: formatDurationTr(totalWorkMs) }));
-  lines.push(`- **Toplam kota beklemesi:** ${totalWaitCount} bekleme, ${formatDurationTr(totalWaitMs)}`);
-  lines.push(`- **Toplam oturum:** ${sessionTotals}`);
+  lines.push(t("overnight.totalQuotaWaits", { count: totalWaitCount, duration: formatDurationTr(totalWaitMs) }));
+  lines.push(t("overnight.totalSessions", { sessions: sessionTotals }));
   if(totalSkippedSessions>0){
     lines.push(t("overnight.37", { p0: totalSkippedSessions }));
   }
@@ -406,7 +406,7 @@ export function formatOvernightSummary(input:OvernightSummaryInput):string {
       lines.push(`  - \`${cmd}\``);
     }
   }else{
-    lines.push('- **Uygulanabilecek teslim:** yok');
+    lines.push(t("overnight.applicableDeliveriesNone"));
   }
   lines.push('');
 

@@ -13,6 +13,12 @@
 ### New Task Dashboard
 ![Tollkeeper Local Dashboard — New Task screen with demo project shortcut](docs/images/new-task.png)
 
+### Live Run (In Progress)
+![Tollkeeper Live Run dashboard showing CEO, Worker, and Reviewer progress phases](docs/images/dashboard-running.png)
+
+### Live Run (Completed & Verified)
+![Tollkeeper completed run summary with Host verification, Reviewer approval, and delivery patch](docs/images/dashboard-complete.png)
+
 ### Cross-Provider Role Selection (CEO / Worker / Reviewer)
 ![Tollkeeper CEO, Worker, and Reviewer provider, model, and effort selectors](docs/images/providers.png)
 

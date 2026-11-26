@@ -69,7 +69,7 @@ export function quotaRefusal(guard:ReturnType<typeof nativeQuota>,snapshot?:Quot
   const p:NativeProvider=provider??(isNativeProvider(snapshot?.provider)?snapshot!.provider:'codex');
   const name=p==='claude'?'Claude':p==='antigravity-gemini'?'Antigravity (Gemini)':p==='antigravity-claude'?'Antigravity (Claude/GPT)':'Codex';
   const detail=guard.detail;
-  const label=detail?.window==='primary'?'5 saatlik':detail?.window==='secondary'?t("consumption.1"):(detail?.window??'');
+  const label=detail?.window==='primary'?t("quota.windowPrimary"):detail?.window==='secondary'?t("consumption.1"):(detail?.window??'');
   const reset=detail?snapshot?.windows.find(w=>w.id===detail.window)?.resetsAt:null;
 
   if(guard.reason==='quota_reset_requires_refresh'){

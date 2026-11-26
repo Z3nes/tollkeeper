@@ -6,9 +6,9 @@ import path from 'node:path';
 import {createInterface} from 'node:readline/promises';
 import {StringDecoder} from 'node:string_decoder';
 import {pathToFileURL} from 'node:url';
-import {PRODUCT_NAME} from '../src/brand.ts';
+import {ENV_LANG,PRODUCT_NAME} from '../src/brand.ts';
 import {PROJECT,configFilePath,loadConfig} from '../src/config.ts';
-import {initI18n,parseLangFromArgv,t} from '../src/i18n/index.ts';
+import {getActiveLocale,initI18n,parseLangFromArgv,t} from '../src/i18n/index.ts';
 import {runInit} from '../src/init.ts';
 import {formatDoctorReport,runNativeDoctor} from '../src/native/doctor.ts';
 import {SafeError,assertUnlinked,cliEnvironment,inside,jsonSafe} from '../src/security.ts';
@@ -742,9 +742,19 @@ async function workflow(run:string,live:boolean,signal:AbortSignal):Promise<RunW
       const scriptedObserve=async(exe:string)=>({executable:exe,version:'0.0.0',sha256:scriptedSha});
       const scriptedCeoConf=()=>({profile:'native-ceo',passed:true,cliSha256:scriptedSha,createdAt:scriptedAt});
       const scriptedWsConf=()=>({profile:'native-workspace',passed:true,cliSha256:scriptedSha,createdAt:scriptedAt});
+      const captureDelayMs=Math.min(10000,Math.max(0,Number(process.env.TOLLKEEPER_CAPTURE_STEP_DELAY_MS)||0));
+      const scriptedInvoke:typeof invoke=captureDelayMs>0
+        ?async(req)=>{await new Promise(r=>setTimeout(r,captureDelayMs));return invoke(req);}
+        :invoke;
+      const isDemoFixture=demo||(typeof projectRequest?.originalProject==='string'&&
+        path.resolve(projectRequest.originalProject).toLowerCase()===path.resolve(FIXTURE).toLowerCase());
+      const demoCeoForGrant={kind:'scripted' as const,scripts:[
+        [decision('plan',[{...task,verification:[...grant.requiredCommands]}])],
+        [decision('complete')],
+      ]};
       loop=await driveGrant(ledger,grantId,{
-        task:{...taskRuntime,project:PROJECT,registryOverride:scriptedRegistry,observe:scriptedObserve,conformance:scriptedWsConf,provider:scriptedTask,session:invoke},
-        ceo:{...ceoRuntime,conformance:scriptedCeoConf,provider:demo?scriptedCeo:scriptedRunCeo,session:invoke},
+        task:{...taskRuntime,project:PROJECT,registryOverride:scriptedRegistry,observe:scriptedObserve,conformance:scriptedWsConf,provider:scriptedTask,session:scriptedInvoke},
+        ceo:{...ceoRuntime,conformance:scriptedCeoConf,provider:isDemoFixture?demoCeoForGrant:scriptedRunCeo,session:scriptedInvoke},
         baseline,
       },{maxSteps:8});
     }
@@ -869,8 +879,12 @@ async function workflow(run:string,live:boolean,signal:AbortSignal):Promise<RunW
 }
 
 function supportScript(run:string,args:string[],signal:AbortSignal,timeoutMs:number,onStderr?:(chunk:Buffer)=>void){
+  const env:NodeJS.ProcessEnv={...cliEnvironment(run),[ENV_LANG]:getActiveLocale()};
+  if(process.env.TOLLKEEPER_CAPTURE_STEP_DELAY_MS){
+    env.TOLLKEEPER_CAPTURE_STEP_DELAY_MS=process.env.TOLLKEEPER_CAPTURE_STEP_DELAY_MS;
+  }
   return runNativeProcess({executable:EXECUTABLE,args:['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',JOB_SCRIPT,...args],
-    cwd:PROJECT,env:cliEnvironment(run),signal,timeoutMs,keepStdout:true,maxBytes:1024*1024,onStderr});
+    cwd:PROJECT,env,signal,timeoutMs,keepStdout:true,maxBytes:1024*1024,onStderr});
 }
 interface ProviderProcessSnapshot {codex:ProcessIdentity[];claude:ProcessIdentity[];agy:ProcessIdentity[];}
 async function snapshot(run:string):Promise<ProviderProcessSnapshot> {
@@ -1636,7 +1650,7 @@ async function main(){
           const input=createInterface({input:process.stdin,output:process.stdout});
           try{return /^\s*(?:e|evet)\s*$/i.test(await input.question(t("cliRun.78"),{signal:abort.signal}));}finally{input.close();}
         }});
-        console.log(result.applied?t("cliRun.79")+result.runId:'Uygulama iptal edildi.');
+        console.log(result.applied?t("cliRun.79")+result.runId:t("cliRun.applyCancelled"));
         return;
       }
       const {report,summary}=await (command.kind==='demo'?runNativeDemo(command.live,abort.signal,nativeRuns,l=>console.log(renderProgressOutput(l))):runNativeProject(command,abort.signal,nativeRuns,console.warn,l=>console.log(renderProgressOutput(l))));

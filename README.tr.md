@@ -13,6 +13,12 @@
 ### Yeni Görev Paneli
 ![Tollkeeper Yerel Panel — Demo proje kısayolu ile Yeni Görev ekranı](docs/images/new-task.png)
 
+### Canlı Koşu (Devam Ediyor)
+![Tollkeeper Canlı Koşu panelinde CEO, Worker ve Reviewer ilerleme aşamaları](docs/images/dashboard-running.png)
+
+### Canlı Koşu (Tamamlandı ve Doğrulandı)
+![Tollkeeper tamamlanan koşu özeti — Host doğrulaması, Reviewer onayı ve teslim yaması](docs/images/dashboard-complete.png)
+
 ### Sağlayıcılar Arası Rol Seçimi (CEO / Worker / Reviewer)
 ![Tollkeeper CEO, Worker ve Reviewer sağlayıcı, model ve efor seçicileri](docs/images/providers.png)
 

@@ -97,12 +97,12 @@ function esc(str) {
 function fmtDuration(ms) {
   if (ms === null || ms === undefined || ms < 0) return '-';
   const sec = Math.round(ms / 1000);
-  if (sec < 60) return `${sec} sn`;
+  if (sec < 60) return tr('ui.durSec', { s: sec });
   const min = Math.floor(sec / 60);
   const rem = sec % 60;
-  if (min < 60) return `${min} dk ${rem} sn`;
+  if (min < 60) return tr('ui.durMinSec', { m: min, s: rem });
   const hr = Math.floor(min / 60);
-  return `${hr} sa ${min % 60} dk`;
+  return tr('ui.durHrMin', { h: hr, m: min % 60 });
 }
 
 function fmtClock(ms) {
@@ -174,7 +174,7 @@ async function api(method, url, body) {
 
 // ---------- Modal confirmation ----------
 let modalResolve = null;
-function openModal({ title, bodyHtml, confirmLabel = 'Onayla', confirmClass = 'btn-primary', disableConfirm = false }) {
+function openModal({ title, bodyHtml, confirmLabel = tr('ui.confirmDefault', 'Confirm'), confirmClass = 'btn-primary', disableConfirm = false }) {
   $('modal-title').textContent = title;
   $('modal-body').innerHTML = bodyHtml;
   const okBtn = $('modal-confirm');
@@ -644,7 +644,7 @@ function renderLiveRun(run) {
   // Phases log
   const phasesBox = $('live-phases');
   phasesBox.innerHTML = (run.phases || []).map((p) => {
-    const cls = p.line.includes(tr("ui.32")) ? 'sw' : p.line.includes('Hata:') ? 'err' : '';
+    const cls = p.line.includes(tr("ui.32")) ? 'sw' : (p.line.includes(tr("dashboard.errorPrefix", "Error: ")) || p.line.includes('Hata:')) ? 'err' : '';
     return `<div class="log-line ${cls}">${esc(p.line)}</div>`;
   }).join('');
   phasesBox.scrollTop = phasesBox.scrollHeight;
@@ -736,8 +736,8 @@ function renderQueue(items) {
     const queuedCount = queueItems.filter((i) => i.status === 'queued').length;
     const waitingQuotaCount = queueItems.filter((i) => i.status === 'waiting_quota').length;
     countsEl.innerHTML = `
-      <span class="badge badge-info">Kuyrukta kalan: ${queuedCount}</span>
-      <span class="badge badge-warn">Kota bekleyen: ${waitingQuotaCount}</span>
+      <span class="badge badge-info">${esc(tr('ui.queueRemaining', { count: queuedCount }))}</span>
+      <span class="badge badge-warn">${esc(tr('ui.queueWaitingQuota', { count: waitingQuotaCount }))}</span>
     `;
   }
   const list = $('queue-list');
@@ -764,7 +764,7 @@ function renderQueue(items) {
       .filter(Boolean)
       .join(', ');
 
-    el.innerHTML = tr("ui.38", { p0: esc(item.id), p1: outcomeBadgeClass(item.status), p2: esc(item.status), p3: esc(item.priority), p4: esc(proj), p5: provs ? `<span class="muted">· ${esc(provs)}</span>` : '', p6: item.resumeAfter ? `<span class="muted">· devam: ${esc(item.resumeAfter)}</span>` : '', p7: esc(item.options?.goal || ''), p8: item.edits?.length ? tr("ui.39", { p0: item.edits.length, p1: item.edits.map(edit =>
+    el.innerHTML = tr("ui.38", { p0: esc(item.id), p1: outcomeBadgeClass(item.status), p2: esc(item.status), p3: esc(item.priority), p4: esc(proj), p5: provs ? `<span class="muted">· ${esc(provs)}</span>` : '', p6: item.resumeAfter ? `<span class="muted">· ${esc(tr('ui.resumePrefix', { when: item.resumeAfter }))}</span>` : '', p7: esc(item.options?.goal || ''), p8: item.edits?.length ? tr("ui.39", { p0: item.edits.length, p1: item.edits.map(edit =>
           tr("ui.40", { p0: esc(edit.at), p1: esc(edit.previousPriority), p2: esc(edit.priority), p3: esc(edit.before.project), p4: esc(edit.before.goal), p5: esc(formatRoleSummary(edit.before)), p6: esc(edit.after.project), p7: esc(edit.after.goal), p8: esc(formatRoleSummary(edit.after)) })).join('') }) : '', p9: index === 0 ? 'disabled' : '', p10: index === queueItems.length - 1 ? 'disabled' : '', p11: ['queued', 'waiting_quota'].includes(item.status) ? tr("ui.41") : '', p12: item.runId ? tr("ui.42", { p0: esc(item.runId) }) : '', p13: esc(item.id), p14: item.status === 'running' ? 'disabled' : '' });
 
     el.querySelector('[data-edit]')?.addEventListener('click', () => setQueueEdit(item));
@@ -930,7 +930,7 @@ $('btn-sched-install').addEventListener('click', async () => {
     title: tr("ui.57"),
     confirmLabel: tr("ui.58"),
     confirmClass: 'btn-primary',
-    bodyHtml: tr("ui.59", { p0: esc(at), p1: atLogon ? tr("ui.60") : '', p2: esc(maxHours || tr("ui.61")), p3: esc(maxItems || tr("ui.49")), p4: esc(until || 'yok') }),
+    bodyHtml: tr("ui.59", { p0: esc(at), p1: atLogon ? tr("ui.60") : '', p2: esc(maxHours || tr("ui.61")), p3: esc(maxItems || tr("ui.49")), p4: esc(until || tr('common.none', 'none')) }),
   });
   if (!ok) return;
   try {
@@ -968,12 +968,12 @@ $('btn-sched-uninstall').addEventListener('click', async () => {
 
 // ---------- 5. Kota ----------
 function renderRolesTable(roles) {
-  if (!roles || !roles.length) return '<div class="empty">Veri yok.</div>';
+  if (!roles || !roles.length) return `<div class="empty">${esc(tr('ui.noData', 'No data.'))}</div>`;
   return tr("ui.67", { p0: roles.map((r) => `
           <tr>
             <td><strong>${esc(r.role.toUpperCase())}</strong></td>
             <td><span class="badge ${outcomeBadgeClass(r.status)}">${esc(r.status)}</span></td>
-            <td>${r.selectedDisplayName ? esc(r.selectedDisplayName) : '<span class="muted">uygun yok</span>'}</td>
+            <td>${r.selectedDisplayName ? esc(r.selectedDisplayName) : `<span class="muted">${esc(tr('ui.noneEligible', 'none eligible'))}</span>`}</td>
             <td class="muted">${esc(r.preferenceOrder.join(' → '))}${r.skipped.length ? `<br/>Atlanan: ${esc(r.skipped.join(', '))}` : ''}${r.resumeAfter ? `<br/>En erken: ${esc(r.resumeAfterLocal)}` : ''}</td>
           </tr>
         `).join('') });
@@ -1019,7 +1019,7 @@ async function loadQuota() {
             <td class="mono">%${esc(fmtPct(w.overnightReservePercent))}</td>
             <td>
               <span class="badge ${outcomeBadgeClass(w.status)}">${esc(w.status)}</span>
-              <span class="badge ${outcomeBadgeClass(w.overnightStatus)}" title="Gece rezervi durumu">gece: ${esc(w.overnightStatus)}</span>
+              <span class="badge ${outcomeBadgeClass(w.overnightStatus)}" title="${esc(tr('ui.overnightReserveTitle', 'Overnight reserve status'))}">${esc(tr('ui.overnightShort', 'overnight'))}: ${esc(w.overnightStatus)}</span>
             </td>
             <td class="mono" style="font-size:12px;">${esc(w.resetsAtLocal)}</td>
           </tr>
@@ -1135,7 +1135,7 @@ async function triggerApplyFlow(runId, onApplied) {
 
   const confirmed = await openModal({
     title: `Projeye uygula — ${runId}`,
-    confirmLabel: 'Onayla ve uygula',
+    confirmLabel: tr('ui.confirmApply', 'Confirm and apply'),
     confirmClass: 'btn-live',
     disableConfirm: !preview.canApply,
     bodyHtml: `
@@ -1162,7 +1162,7 @@ async function triggerApplyFlow(runId, onApplied) {
         bodyHtml: `<div class="alert-box alert-err">${esc(err.message)}</div>`,
       });
     } else {
-      showToast(`${err.code || 'HATA'}: ${err.message}`, 'err');
+      showToast(`${err.code || tr('ui.errorCodeFallback', 'ERROR')}: ${err.message}`, 'err');
     }
   }
 }
@@ -1198,7 +1198,7 @@ async function openRunDetail(runId) {
     const switches = Array.isArray(r.providerSwitches) ? r.providerSwitches : [];
     const quotas = r.quotas || { codex: r.quota || {}, claude: {} };
 
-    $('rd-body').innerHTML = tr("ui.81", { p0: outcomeBadgeClass(d.outcome), p1: esc(d.outcome), p2: r.code ? `<span class="mono muted" style="font-size:11px;">${esc(r.code)}</span>` : '', p3: esc(modeLabel(d.mode)), p4: d.ue5BuildMode === 'host-build' ? ' · host-build' : '', p5: esc(fmtDuration(d.durationMs)), p6: hv.passed ? tr("ui.82") : hv.commands?.length ? tr("ui.83") : tr("ui.84"), p7: r.reviewerVerdict ? `<span class="badge ${outcomeBadgeClass(r.reviewerVerdict)}">${esc(r.reviewerVerdict)}</span>` : '<span class="muted">yok</span>', p8: esc(d.projectPath || 'demo'), p9: esc(d.goal || '-'), p10: d.outcome === 'completed_without_ceo_review' ? tr("ui.85") : '', p11: d.outcome === 'completed_by_finisher' || r.finisher ? `<div class="alert-box alert-warn"><strong>Host Finisher${r.finisher?.simulated ? tr("ui.86") : ''}:</strong> ${esc(r.finisher?.explanation || tr("ui.87"))}</div>` : '', p12: (r.autoEnabledModels || []).length ? tr("ui.88", { p0: esc(r.autoEnabledModels.join(', ')) }) : '', p13: (r.modelFallbacks || []).length ? tr("ui.89", { p0: esc(r.modelFallbacks.map((f) => tr("ui.90", { p0: f.failedModel, p1: f.fallbackModel, p2: f.reason })).join('; ')) }) : '', p14: (r.failures || []).length ? `<div class="alert-box alert-err"><strong>Hatalar:</strong> ${esc(r.failures.join(', '))}</div>` : '', p15: (r.quotaRefusals || []).length ? `<div class="alert-box alert-warn"><strong>Kota bildirimleri:</strong><br/>${esc(r.quotaRefusals.join('\n')).replaceAll('\n', '<br/>')}</div>` : '', p16: sessions.length, p17: sessions.length ? tr("ui.91", { p0: sessions.map((s, i) => `
+    $('rd-body').innerHTML = tr("ui.81", { p0: outcomeBadgeClass(d.outcome), p1: esc(d.outcome), p2: r.code ? `<span class="mono muted" style="font-size:11px;">${esc(r.code)}</span>` : '', p3: esc(modeLabel(d.mode)), p4: d.ue5BuildMode === 'host-build' ? ' · host-build' : '', p5: esc(fmtDuration(d.durationMs)), p6: hv.passed ? tr("ui.82") : hv.commands?.length ? tr("ui.83") : tr("ui.84"), p7: r.reviewerVerdict ? `<span class="badge ${outcomeBadgeClass(r.reviewerVerdict)}">${esc(r.reviewerVerdict)}</span>` : `<span class="muted">${esc(tr('common.none', 'none'))}</span>`, p8: esc(d.projectPath || 'demo'), p9: esc(d.goal || '-'), p10: d.outcome === 'completed_without_ceo_review' ? tr("ui.85") : '', p11: d.outcome === 'completed_by_finisher' || r.finisher ? `<div class="alert-box alert-warn"><strong>Host Finisher${r.finisher?.simulated ? tr("ui.86") : ''}:</strong> ${esc(r.finisher?.explanation || tr("ui.87"))}</div>` : '', p12: (r.autoEnabledModels || []).length ? tr("ui.88", { p0: esc(r.autoEnabledModels.join(', ')) }) : '', p13: (r.modelFallbacks || []).length ? tr("ui.89", { p0: esc(r.modelFallbacks.map((f) => tr("ui.90", { p0: f.failedModel, p1: f.fallbackModel, p2: f.reason })).join('; ')) }) : '', p14: (r.failures || []).length ? `<div class="alert-box alert-err"><strong>${esc(tr('ui.errorsHeading', 'Errors:'))}</strong> ${esc(r.failures.join(', '))}</div>` : '', p15: (r.quotaRefusals || []).length ? `<div class="alert-box alert-warn"><strong>${esc(tr('ui.quotaNoticesHeading', 'Quota notices:'))}</strong><br/>${esc(r.quotaRefusals.join('\n')).replaceAll('\n', '<br/>')}</div>` : '', p16: sessions.length, p17: sessions.length ? tr("ui.91", { p0: sessions.map((s, i) => `
                 <tr>
                   <td>${i + 1}</td>
                   <td><strong>${esc(s.role)}</strong></td>
@@ -1208,11 +1208,11 @@ async function openRunDetail(runId) {
                 </tr>
               `).join('') }) : tr("ui.92"), p18: tasks.length, p19: tasks.length ? tr("ui.93", { p0: tasks.map((t) => `
                 <tr>
-                  <td class="mono"><strong>${esc(t.key)}</strong>${t.followUpOf ? `<div class="muted" style="font-size:11px;">devam: ${esc(t.followUpOf)}</div>` : ''}</td>
+                  <td class="mono"><strong>${esc(t.key)}</strong>${t.followUpOf ? `<div class="muted" style="font-size:11px;">${esc(tr('ui.followUpPrefix', { key: t.followUpOf }))}</div>` : ''}</td>
                   <td><span class="badge ${outcomeBadgeClass(t.outcome)}">${esc(t.outcome)}</span></td>
                   <td class="mono" style="font-size:12px;">
                     W: ${esc(t.worker?.provider || '-')}/${esc(splitLegacyModelEffort(t.worker?.provider, t.worker?.model, t.worker?.effort).model)}/${esc(splitLegacyModelEffort(t.worker?.provider, t.worker?.model, t.worker?.effort).effort)}<br/>
-                    R: ${t.reviewer ? `${esc(t.reviewer.provider || '-')}/${esc(splitLegacyModelEffort(t.reviewer.provider, t.reviewer.model, t.reviewer.effort).model)}/${esc(splitLegacyModelEffort(t.reviewer.provider, t.reviewer.model, t.reviewer.effort).effort)}` : 'yok'}
+                    R: ${t.reviewer ? `${esc(t.reviewer.provider || '-')}/${esc(splitLegacyModelEffort(t.reviewer.provider, t.reviewer.model, t.reviewer.effort).model)}/${esc(splitLegacyModelEffort(t.reviewer.provider, t.reviewer.model, t.reviewer.effort).effort)}` : tr('common.none', 'none')}
                   </td>
                   <td>${esc(t.reason || '-')}</td>
                 </tr>
@@ -1250,7 +1250,7 @@ async function loadOvernightReports() {
     const wrap = $('ovrep-dates');
     wrap.innerHTML = '';
     if (!dates.length) {
-      wrap.innerHTML = '<div class="empty">Rapor yok.</div>';
+      wrap.innerHTML = `<div class="empty">${esc(tr('ui.noReport', 'No report.'))}</div>`;
       $('ovrep-deliveries').innerHTML = '';
       $('ovrep-html').innerHTML = tr("ui.103");
       return;
@@ -1298,7 +1298,7 @@ async function loadOvernightReportDetail(date) {
                     ? tr("ui.71")
                     : d.hasPatch
                       ? `<button class="btn btn-live btn-sm" data-ov-apply="${esc(d.runId)}">Projeye uygula</button>`
-                      : '<span class="muted">yama yok</span>'}
+                      : `<span class="muted">${esc(tr('ui.noPatch', 'no patch'))}</span>`}
                 </div>
               </div>
             `).join('')}
@@ -1339,7 +1339,7 @@ function fmtIsoShort(iso) {
 function fmtStepMs(ms) {
   if (ms === null || ms === undefined || ms < 0) return '';
   if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} sn`;
+  if (ms < 60_000) return tr('ui.durSec', { s: (ms / 1000).toFixed(1) });
   return fmtDuration(ms);
 }
 
@@ -1503,7 +1503,7 @@ function renderUpdatesModelsTable() {
               ${m.hiddenFromRolePickers ? tr("ui.126", { p0: m.hiddenReason ? ': ' + esc(m.hiddenReason) : '' }) : ''}
               ${m.lastResolvedModel && m.lastResolvedModel !== m.model ? tr("ui.127", { p0: esc(m.lastResolvedModel) }) : ''}
               ${(m.status === 'disabled' || m.status === 'unavailable') && m.lastError ? `<div style="font-size:11px;color:var(--red);">durum nedeni: ${esc(m.lastError)}</div>` : ''}
-              ${m.status !== 'disabled' && m.lastError ? `<div style="font-size:11px;color:var(--red);">hata: ${esc(m.lastError)}</div>` : ''}
+              ${m.status !== 'disabled' && m.lastError ? `<div style="font-size:11px;color:var(--red);">${esc(tr('ui.errorLowerPrefix', 'error:'))} ${esc(m.lastError)}</div>` : ''}
               ${m.status === 'new' && m.statusReason ? `<div class="muted" style="font-size:11px;">${esc(m.statusReason)}</div>` : ''}
             </td>
             <td class="mono" style="font-size:12px;">${esc(m.variantEffort ? m.variantEffort : (m.efforts || []).join(', '))}</td>
@@ -1543,7 +1543,7 @@ function renderUpdatesProviders() {
     wrap.innerHTML = tr("ui.134");
     return;
   }
-  $('upd-check-times').textContent = `Son kontrol: ${fmtIsoShort(updates.lastCheckedAt)} · Sonraki: ${fmtIsoShort(updates.nextCheckAt)} (${updates.intervalHours || 48} sa)`;
+  $('upd-check-times').textContent = tr('ui.checkTimes', { last: fmtIsoShort(updates.lastCheckedAt), next: fmtIsoShort(updates.nextCheckAt), hours: updates.intervalHours || 48 });
   updateNavUpdatesBadge(updates);
   const busy = currentUpdateProgress?.status === 'running';
 

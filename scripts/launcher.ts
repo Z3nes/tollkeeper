@@ -481,16 +481,16 @@ export function formatLocalTime(iso: string | null): string {
 export function formatDuration(ms: number | null): string {
   if (ms === null || ms < 0) return '-';
   const totalSec = Math.round(ms / 1000);
-  if (totalSec < 60) return `${totalSec} sn`;
+  if (totalSec < 60) return t('ui.durSec', { s: totalSec });
   const min = Math.floor(totalSec / 60);
   const sec = totalSec % 60;
-  return `${min} dk ${sec} sn`;
+  return t('ui.durMinSec', { m: min, s: sec });
 }
 
 export function truncateGoal(goal: string | null, maxLen = 60): string {
-  if (!goal) return '(hedef yok)';
+  if (!goal) return t('tui.noGoal');
   const singleLine = goal.replace(/\s+/g, ' ').trim();
-  if (!singleLine) return '(hedef yok)';
+  if (!singleLine) return t('tui.noGoal');
   if (singleLine.length <= maxLen) return singleLine;
   return singleLine.slice(0, maxLen - 1).trimEnd() + '…';
 }
@@ -498,7 +498,7 @@ export function truncateGoal(goal: string | null, maxLen = 60): string {
 export function modeLabel(mode: string): string {
   if (mode === 'live') return t("ui.1");
   if (mode === 'baseline-only') return t("ui.2");
-  if (mode === 'scripted') return 'prova';
+  if (mode === 'scripted') return t("ui.modeScripted");
   return mode;
 }
 
@@ -582,13 +582,13 @@ export function findLatestLiveQuota(runsRoot: string = NATIVE_RUNS_DIR): LatestQ
 }
 
 function windowName(w: QuotaWindow): string {
-  if (w.windowMinutes === 300) return `${w.id} (5 saatlik)`;
+  if (w.windowMinutes === 300) return `${w.id} (${t('quota.windowPrimary')})`;
   if (w.windowMinutes === 10080) return t("tui.7", { p0: w.id });
-  return w.informational ? `${w.id} (bilgi)` : w.id;
+  return w.informational ? t('tui.infoTag', { id: w.id }) : w.id;
 }
 
 export function formatQuotaSnapshot(snapshot: QuotaSnapshot | null): string {
-  if (!snapshot) return 'yok';
+  if (!snapshot) return t('common.none');
   if (snapshot.status !== 'ok' || snapshot.windows.length === 0) {
     return `${snapshot.provider} (${snapshot.status})`;
   }
@@ -623,7 +623,7 @@ export function formatCompactQuotaTable(quotas: ParsedReport['quotas'], indent =
   if (quotas['antigravity-gemini'] && (quotas['antigravity-gemini'].before || quotas['antigravity-gemini'].after)) {
     rows.push(['Antigravity (Gemini)', cell(quotas['antigravity-gemini'].before, quotas['antigravity-gemini'].after, 'primary'), cell(quotas['antigravity-gemini'].before, quotas['antigravity-gemini'].after, 'secondary')]);
   }
-  const headers: [string, string, string] = [t("quotaPolicy.28"), '5 saatlik', t("tui.8")];
+  const headers: [string, string, string] = [t("quotaPolicy.28"), t("quota.windowPrimary"), t("tui.8")];
   const widths = [0, 1, 2].map(i => Math.max(headers[i].length, ...rows.map(r => r[i].length)));
   const fmt = (cols: [string, string, string]) => indent + cols.map((c, i) => c.padEnd(widths[i])).join(' | ');
   const sep = indent + widths.map(w => '-'.repeat(w)).join('-+-');
@@ -641,11 +641,11 @@ export function formatRunSummary(entry: RunEntry, style: Style = createStyle(fal
 
   const lines: string[] = [
     style.bold(t("ui.78", { p0: entry.runId })),
-    `  Zaman        : ${formatLocalTime(entry.timestamp)}`,
+    t('tui.timeLine', { value: formatLocalTime(entry.timestamp) }),
     t("tui.9", { p0: modeLabel(r.mode), p1: formatDuration(r.durationMs) }),
     t("tui.10", { p0: outcomeColored, p1: r.code ? ` (${r.code})` : '' }),
-    `  Proje        : ${r.projectPath ?? '(demo)'}`,
-    `  Hedef        : ${r.goal ?? '(yok)'}`,
+    t('tui.projectLine', { value: r.projectPath ?? '(demo)' }),
+    t('tui.goalLine', { value: r.goal ?? `(${t('common.none')})` }),
   ];
 
   const sessionText =
@@ -655,8 +655,8 @@ export function formatRunSummary(entry: RunEntry, style: Style = createStyle(fal
         const sp = splitModelEffortForDisplay(prov ?? (s.model.startsWith('gemini-') ? 'antigravity-gemini' : s.model.startsWith('claude-') || s.model.startsWith('gpt-oss-') ? 'antigravity-claude' : ''), s.model, s.effort);
         return prov ? `${s.role}/${prov}/${sp.family}/${sp.effort}` : `${s.role}/${sp.family}/${sp.effort}`;
       }).join(' → ')
-      : 'yok';
-  lines.push(`  Oturumlar    : ${sessionText}`);
+      : t('common.none');
+  lines.push(t('tui.sessionsLine', { value: sessionText }));
 
   if (r.dependency) {
     lines.push(
@@ -685,7 +685,7 @@ export function formatRunSummary(entry: RunEntry, style: Style = createStyle(fal
       ? style.green(r.reviewerVerdict)
       : r.reviewerVerdict
         ? style.yellow(r.reviewerVerdict)
-        : style.dim('yok');
+        : style.dim(t('common.none'));
   lines.push(`  Reviewer     : ${verdictText}`);
 
   if (r.filesChanged.length > 0) {
@@ -698,21 +698,21 @@ export function formatRunSummary(entry: RunEntry, style: Style = createStyle(fal
   }
 
   if (r.quotaMode === 'simulated') {
-    lines.push(`  Kota modu    : ${style.yellow(t("tui.17"))}`);
+    lines.push(t('tui.quotaModeLine', { value: style.yellow(t("tui.17")) }));
   }
   if (r.resumeAfter) {
     lines.push(t("tui.18", { p0: formatLocalTime(r.resumeAfter), p1: r.resumeAfter }));
   }
-  lines.push('  Kota tablosu :');
+  lines.push(t('tui.quotaTableLine'));
   lines.push(...formatCompactQuotaTable(r.quotas, '    '));
 
   const patchLabel = r.diffPath
     ? `${r.diffPath}${entry.applied ? ` ${style.green(t("tui.19"))}` : ''}`
-    : style.dim('yok');
-  lines.push(`  Yama         : ${patchLabel}`);
+    : style.dim(t('common.none'));
+  lines.push(t('tui.patchLine', { value: patchLabel }));
 
   if (r.failures.length > 0) {
-    lines.push(`  Hatalar      : ${style.red(r.failures.join(', '))}`);
+    lines.push(t('tui.errorsLine', { value: style.red(r.failures.join(', ')) }));
   }
   if (r.quotaRefusals.length > 0) {
     for (const msg of r.quotaRefusals) {
@@ -856,7 +856,7 @@ async function askMultilineGoal(prompter: Prompter): Promise<string> {
   console.log(t("tui.23"));
   const lines: string[] = [];
   while (true) {
-    const line = await prompter.ask(lines.length === 0 ? 'Hedef> ' : '     > ');
+    const line = await prompter.ask(lines.length === 0 ? t('tui.goalPrompt') : '     > ');
     if (line.trim() === '') break;
     lines.push(line);
   }
@@ -869,7 +869,7 @@ async function chooseProject(prompter: Prompter, style: Style): Promise<string |
     console.log('\n' + style.bold(t("tui.24")));
     if (recent.length > 0) {
       recent.forEach((p, idx) => console.log(`  ${style.cyan(String(idx + 1))}) ${p}`));
-      console.log(`  ${style.cyan('y')}) Yeni proje yolu gir`);
+      console.log(`  ${style.cyan('y')}) ${t('tui.enterNewProject')}`);
       console.log(t("tui.25", { p0: style.dim('0') }));
       const choice = (await prompter.ask(t("tui.26"))).trim();
       if (choice === '0' || choice === '') return null;
@@ -880,7 +880,7 @@ async function chooseProject(prompter: Prompter, style: Style): Promise<string |
           saveRecentProject(check.path);
           return check.path;
         }
-        console.log(style.red(`Hata: ${check.error}`));
+        console.log(style.red(`${t('tui.errorPrefix')}${check.error}`));
         continue;
       }
       if (choice.toLowerCase() !== 'y') {
@@ -898,7 +898,7 @@ async function chooseProject(prompter: Prompter, style: Style): Promise<string |
     if (!rawPath.trim()) return null;
     const check = validateProjectPath(rawPath);
     if (!check.ok) {
-      console.log(style.red(`Hata: ${check.error}`));
+      console.log(style.red(`${t('tui.errorPrefix')}${check.error}`));
       continue;
     }
     saveRecentProject(check.path);
@@ -963,8 +963,8 @@ async function handleRunDetail(prompter: Prompter, entry: RunEntry, style: Style
   while (true) {
     console.log('\n' + formatRunSummary(entry, style));
     console.log('\n' + style.bold(t("tui.45")));
-    console.log(t("tui.46", { p0: style.cyan('1'), p1: entry.hasPatch ? '' : style.dim(' (yama yok)') }));
-    console.log(`  ${style.cyan('2')}) Projeye uygula${entry.hasPatch ? '' : style.dim(' (yama yok)')}`);
+    console.log(t("tui.46", { p0: style.cyan('1'), p1: entry.hasPatch ? '' : style.dim(t('tui.noPatchTag')) }));
+    console.log(`  ${style.cyan('2')}) ${t('tui.applyToProject')}${entry.hasPatch ? '' : style.dim(t('tui.noPatchTag'))}`);
     console.log(t("tui.47", { p0: style.dim('0') }));
 
     const choice = (await prompter.ask(t("tui.26"))).trim();
@@ -979,7 +979,7 @@ async function handleRunDetail(prompter: Prompter, entry: RunEntry, style: Style
       const content = fs.readFileSync(patchFile, 'utf8');
       console.log('\n' + style.dim(`--- ${entry.report.diffPath ?? patchFile} ---`));
       console.log(colorizePatch(content, style));
-      console.log(style.dim('--- Yama sonu ---'));
+      console.log(style.dim(t('tui.endOfPatch')));
       await prompter.ask(t("tui.49"));
       continue;
     }
@@ -1197,7 +1197,7 @@ async function handleOvernightQueue(prompter: Prompter, style: Style): Promise<v
         continue;
       }
       const {removed, keptRunning} = clearQueue();
-      console.log(style.green(`Kuyruk temizlendi (${removed} silindi${keptRunning ? t("tui.91", { p0: keptRunning }) : ''}).`));
+      console.log(style.green(t('tui.queueCleared', { removed, kept: keptRunning ? t("tui.91", { p0: keptRunning }) : '' })));
       continue;
     }
 
@@ -1218,7 +1218,7 @@ async function handleOvernightReport(prompter: Prompter, style: Style): Promise<
   }
   console.log('\n' + style.bold(t("tui.93")));
   reports.slice(0, 15).forEach((r, idx) => {
-    console.log(`  ${style.cyan(String(idx + 1))}) ${r.date}${idx === 0 ? style.dim(' (en son)') : ''}`);
+    console.log(`  ${style.cyan(String(idx + 1))}) ${r.date}${idx === 0 ? style.dim(t('tui.latestTag')) : ''}`);
   });
   console.log(t("tui.25", { p0: style.dim('0') }));
   const choice = (await prompter.ask(t("tui.94"))).trim();

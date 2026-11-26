@@ -27,10 +27,15 @@ function findEdgeExecutable() {
 
 function startDashboard() {
   return new Promise((resolve, reject) => {
+    const captureDelay = process.env.TOLLKEEPER_CAPTURE_STEP_DELAY_MS ?? '1500';
     const child = spawn(
       process.execPath,
       ['--disable-warning=ExperimentalWarning', 'scripts/dashboard.ts', '--no-open', '--lang', 'en'],
-      { cwd: REPO_ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
+      {
+        cwd: REPO_ROOT,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, TOLLKEEPER_CAPTURE_STEP_DELAY_MS: captureDelay },
+      },
     );
     let stdout = '';
     let stderr = '';
@@ -372,7 +377,7 @@ async function main() {
             return { active, badge, role, phaseCount: phases.length, hasCeo, hasWorker, hasReviewer, summaryVisible };
           })()`);
 
-          // Prefer capturing when CEO + Worker (or Reviewer) are visible while still running
+          // Prefer capturing when CEO + Worker (and ideally Reviewer) are visible while still running
           if (state.active && state.badge === 'running' && !capturedRunning && state.hasCeo && (state.hasWorker || state.hasReviewer)) {
             await cdp.eval(`(() => {
               const el = document.getElementById('live-project');
@@ -387,12 +392,12 @@ async function main() {
           }
 
           if (state.active && state.badge && state.badge !== 'running' && state.summaryVisible) {
-            if (state.badge === 'failed') {
+            if (state.badge !== 'completed') {
               runFailed = true;
-              console.warn('Skipped dashboard-running.png and dashboard-complete.png: scripted dry run failed (e.g. nested AppContainer 0xC0000142). Run this script from a normal Windows PowerShell terminal.');
+              console.warn(`Skipped dashboard-complete.png: scripted dry run ended with status="${state.badge}" (not completed). Run this script from a normal Windows PowerShell terminal.`);
               break;
             }
-            await cdp.eval(`(() => {
+            const blocks = await cdp.eval(`(() => {
               const el = document.getElementById('live-project');
               if (el && /native-target$/i.test(el.textContent || '')) {
                 el.textContent = 'test\\\\fixtures\\\\native-target';
@@ -401,16 +406,20 @@ async function main() {
               if (sum && sum.textContent) {
                 sum.textContent = sum.textContent.replace(/[A-Za-z]:\\\\[^\\s]*?(test\\\\fixtures\\\\native-target)/gi, '$1');
               }
+              const phases = [...document.querySelectorAll('#live-phases .log-line')].map((n) => n.textContent || '');
+              return { phases, summary: sum?.textContent || '' };
             })()`);
             await sleep(250);
             const shot3 = await cdp.send('Page.captureScreenshot', { format: 'png' });
             const size3 = await saveOptimizedPng(shot3.data, path.join(OUT_DIR, 'dashboard-complete.png'));
             console.log(`Saved docs/images/dashboard-complete.png (${(size3 / 1024).toFixed(1)} KB) [status=${state.badge}, phases=${state.phaseCount}]`);
+            console.log('\n--- Progress phases ---\n' + blocks.phases.join('\n'));
+            console.log('\n--- Summary ---\n' + blocks.summary + '\n');
             capturedComplete = true;
             break;
           }
 
-          await sleep(250);
+          await sleep(200);
         }
 
         if (!runFailed && !capturedRunning && capturedComplete) {

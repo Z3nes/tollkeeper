@@ -178,10 +178,10 @@ export function providerDisplayName(provider:string,registry:ProviderQuotaRegist
 }
 
 export function windowLabelOf(windowId:string,windowMinutes:number|null,entry?:ProviderQuotaEntry):string {
+  if(windowId==='primary'||windowMinutes===300)return t("quota.windowPrimary");
+  if(windowId==='secondary'||windowMinutes===10080)return t("consumption.1");
   const fromDef=entry?.windows.find(w=>w.id===windowId);
   if(fromDef)return fromDef.label;
-  if(windowId==='primary'||windowMinutes===300)return '5 saatlik';
-  if(windowId==='secondary'||windowMinutes===10080)return t("consumption.1");
   return windowId;
 }
 

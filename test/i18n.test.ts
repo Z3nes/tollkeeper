@@ -15,6 +15,7 @@ import {
   loadCatalog,
   parseLangFromArgv,
   resolveLocale,
+  setActiveLocale,
   t,
 } from '../src/i18n/index.ts';
 import { runInit } from '../src/init.ts';
@@ -22,6 +23,11 @@ import { loadConfig, saveConfigLanguage } from '../src/config.ts';
 import { formatDoctorReport, runNativeDoctor } from '../src/native/doctor.ts';
 import { startDashboardServer } from '../src/native/dashboard.ts';
 import { PROJECT } from '../src/config.ts';
+import { formatOvernightSummary } from '../src/native/overnight.ts';
+import { windowLabelOf } from '../src/native/quota-policy.ts';
+import { renderProgressEvent } from '../src/native/progress.ts';
+import type { ProgressEvent } from '../src/native/progress.ts';
+import { formatRunSummary, createStyle } from '../scripts/launcher.ts';
 
 test('i18n catalogs have exact key and parameter parity between en and tr', () => {
   const en = loadCatalog('en');
@@ -300,5 +306,126 @@ test('saveConfigLanguage creates tollkeeper.config.json on a fresh clone and pre
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('English-mode progress events, summaries, overnight reports, and child-job locale propagation contain no Turkish characters or words', () => {
+  const prevLocale = resolveLocale();
+  setActiveLocale('en');
+  try {
+    const trChars = /[çğıöşüÇĞİÖŞÜ]/;
+    const trWords = /\b(Başlangıç|doğrulaması|başarısız|aktarılıyor|Kuyrukta|Kota|Onayla|saatlik|Uygulama|Durum|Hedef|Proje|Toplam|Toplamlar|Hata|Hatalar|Oturumlar|Zaman|Yama|devam|gece|prova|bekleyen|bekleme|yok)\b|(?:\b\d+\s+(?:sn|dk|sa)\b)/;
+    const assertCleanEnglish = (label: string, text: string) => {
+      assert.equal(trChars.test(text), false, `${label} leaked Turkish characters: ${text}`);
+      assert.equal(trWords.test(text), false, `${label} leaked Turkish words: ${text}`);
+    };
+
+    // 1. All structured progress events in English
+    const events: ProgressEvent[] = [
+      { kind: 'ceo-plan', provider: 'codex', model: 'gpt-6.1-sol', effort: 'low' },
+      { kind: 'worker', provider: 'codex', model: 'gpt-6.1-sol', effort: 'low', task: 'fix-duration' },
+      { kind: 'reviewer', provider: 'codex', model: 'gpt-6.1-sol', effort: 'low' },
+      { kind: 'ceo-decide', provider: 'codex', model: 'gpt-6.1-sol', effort: 'low' },
+      { kind: 'host-verify', detail: 'baseline' },
+      { kind: 'host-verify' },
+      { kind: 'deps' },
+      { kind: 'deps', detail: 'retry' },
+      { kind: 'provider-switch', role: 'reviewer', from: 'claude', to: 'codex', reason: 'QUOTA_RESERVE_PROTECTED' },
+    ];
+    for (const ev of events) {
+      assertCleanEnglish(`progress event ${ev.kind}`, renderProgressEvent(ev, 'en'));
+    }
+
+    // 2. Child job launcher must propagate active locale via ENV_LANG so child progress notes stay in English
+    const nativeRunSrc = fs.readFileSync(path.join(PROJECT, 'scripts', 'native-run.ts'), 'utf8');
+    assert.match(
+      nativeRunSrc,
+      /\[ENV_LANG\]\s*:\s*getActiveLocale\(\)/,
+      'scripts/native-run.ts must propagate active locale via ENV_LANG to job-child processes',
+    );
+    assert.equal(
+      nativeRunSrc.includes("'Uygulama iptal edildi.'"),
+      false,
+      'scripts/native-run.ts must not contain hardcoded Turkish apply cancellation string',
+    );
+
+    // 3. Quota window labels in English
+    assertCleanEnglish('quota primary window', windowLabelOf('primary', 300));
+    assertCleanEnglish('quota secondary window', windowLabelOf('secondary', 10080));
+
+    // 4. Overnight summary.md in English
+    const summaryMd = formatOvernightSummary({
+      date: '2026-11-26',
+      startedAt: '2026-11-26T01:00:00.000Z',
+      finishedAt: '2026-11-26T01:05:30.000Z',
+      stopReason: 'QUEUE_EMPTY',
+      reserves: { codex: 25, claude: 25 },
+      keepAwakeActive: true,
+      simulatedQuota: null,
+      simulateFrom: null,
+      simulateUntil: null,
+      sessionItemIds: new Set(['q1']),
+      items: [{
+        id: 'q1',
+        createdAt: '2026-11-26T00:55:00.000Z',
+        updatedAt: '2026-11-26T01:05:30.000Z',
+        status: 'completed',
+        priority: 0,
+        options: { project: 'test\\fixtures\\native-target', goal: 'Fix duration bug', protect: [], live: true },
+        runId: '2026-11-26T01-00-00-000Z-abc123',
+        lastOutcome: 'completed',
+        lastCode: 'GRANT_COMPLETED',
+        durationMs: 42_000,
+        waits: [],
+        restarts: [],
+        sessions: [{ role: 'ceo', provider: 'codex', model: 'gpt-6.1-sol', effort: 'low' }],
+      } as any],
+    });
+    assertCleanEnglish('overnight summary.md', summaryMd);
+
+    // 5. TUI launcher run summary in English
+    const launcherSummary = formatRunSummary({
+      runId: '2026-11-26T01-00-00-000Z-abc123',
+      runDir: 'runs/native/2026-11-26T01-00-00-000Z-abc123',
+      timestamp: '2026-11-26T01:00:00.000Z',
+      projectLabel: 'native-target',
+      goalPreview: 'Fix duration bug',
+      outcome: 'completed',
+      mode: 'scripted',
+      durationMs: 42_000,
+      hasPatch: true,
+      applied: false,
+      report: {
+        outcome: 'completed',
+        code: 'GRANT_COMPLETED',
+        mode: 'scripted',
+        passed: true,
+        durationMs: 42_000,
+        projectPath: 'test\\fixtures\\native-target',
+        goal: 'Fix duration bug',
+        sessions: [{ role: 'ceo', model: 'gpt-6.1-sol', effort: 'low' }],
+        hostVerification: { passed: true, commands: [{ id: 'test', passed: true, exitCode: 0, failure: null }] },
+        baseline: null,
+        dependency: null,
+        reviewerVerdict: 'approve',
+        filesChanged: [{ path: 'src/duration.mjs', kind: 'modify' }],
+        diffPath: 'runs/native/2026-11-26T01-00-00-000Z-abc123/delivery.patch',
+        quota: { before: null, after: null },
+        quotas: { codex: { before: null, after: null }, claude: { before: null, after: null } },
+        quotaMode: null,
+        resumeAfter: null,
+        failures: [],
+        quotaRefusals: [],
+      },
+    }, createStyle(false));
+    assertCleanEnglish('launcher formatRunSummary', launcherSummary);
+
+    // 6. Dashboard UI JS must not contain hardcoded Turkish UI phrases
+    const appJs = fs.readFileSync(path.join(PROJECT, 'src', 'native', 'dashboard-ui', 'app.js'), 'utf8');
+    for (const forbidden of ['Kuyrukta kalan:', 'Kota bekleyen:', "confirmLabel = 'Onayla'", "'Onayla ve uygula'", 'Veri yok.', 'uygun yok', 'Rapor yok.', 'yama yok', 'Son kontrol:', 'Kota bildirimleri:']) {
+      assert.equal(appJs.includes(forbidden), false, `dashboard app.js leaked hardcoded Turkish string: ${forbidden}`);
+    }
+  } finally {
+    setActiveLocale(prevLocale);
   }
 });

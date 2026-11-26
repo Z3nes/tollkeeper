@@ -976,7 +976,7 @@ export async function startDashboardServer(deps:DashboardDeps={}):Promise<Dashbo
         activeRun.outcomeCode=err instanceof SafeError?err.code:'RUN_FAILED';
         activeRun.error=err instanceof SafeError?err.message:t("dashboard.15");
         activeRun.currentPhase=activeRun.error;
-        activeRun.phases.push({at:activeRun.finishedAt,line:formatProgress(activeRun.durationMs,'Hata: '+activeRun.error)});
+        activeRun.phases.push({at:activeRun.finishedAt,line:formatProgress(activeRun.durationMs,t('dashboard.errorPrefix')+activeRun.error)});
       }finally{
         if(activeAbort===ac)activeAbort=null;
         broadcast('run_finished',{activeRun});
@@ -1533,7 +1533,7 @@ export async function startDashboardServer(deps:DashboardDeps={}):Promise<Dashbo
       const applyPostMatch=/^\/api\/runs\/([^/]+)\/apply$/.exec(pathname);
       if(method==='POST'&&applyPostMatch){
         const body=await readJsonBody(req);
-        requireConfirm(body,'Teslimi projeye uygulama');
+        requireConfirm(body,t('dashboard.applyAction'));
         const runId=decodeURIComponent(applyPostMatch[1]);
         const result=await applyApi.run(runId);
         broadcast('run_applied',{runId:result.runId,applied:result.applied});
