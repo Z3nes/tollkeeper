@@ -332,14 +332,11 @@ async function main() {
     try {
       await cdp.eval(`(() => {
         document.querySelector('#nt-recent-chips .chip-demo').click();
-        const goal = document.getElementById('nt-goal');
-        goal.value = 'Fix the bug that makes the duration tests fail.';
-        goal.dispatchEvent(new Event('input', { bubbles: true }));
       })()`);
 
       await waitFor(
-        () => cdp.eval(`Boolean(document.querySelector('#nt-project-msg.ok'))`),
-        { timeoutMs: 10_000, label: 'demo project validation' },
+        () => cdp.eval(`Boolean(document.querySelector('#nt-project-msg.ok') && document.getElementById('nt-goal')?.readOnly === true)`),
+        { timeoutMs: 10_000, label: 'demo project validation and locked demo goal' },
       );
 
       await cdp.eval(`document.getElementById('btn-run-scripted').click()`);

@@ -517,7 +517,12 @@ test('API handlers invoke injected Host functions, stream SSE progress, support 
   assert.match(sseAll,/event: run_finished/);
 
   // 4) Cancel active run via /api/run/cancel
-  const blockRes=await authedPost(handle,'/api/run',{mode:'scripted',project:FIXTURE,goal:'BLOCK_FOR_CANCEL'});
+  // 4) Demo fixture rejects non-demo goal in scripted dry run; cancel active run via /api/run/cancel
+  const badDemoGoal=await authedPost(handle,'/api/run',{mode:'scripted',project:FIXTURE,goal:'Some unrelated custom goal'});
+  assert.equal(badDemoGoal.status,400);
+  assert.equal(JSON.parse(badDemoGoal.body).code,'DEMO_GOAL_FIXED');
+
+  const blockRes=await authedPost(handle,'/api/run',{mode:'scripted',project:targetProj,goal:'BLOCK_FOR_CANCEL'});
   assert.equal(blockRes.status,202);
   await new Promise(r=>setTimeout(r,30));
   const cancelRes=await authedPost(handle,'/api/run/cancel',{});
@@ -686,7 +691,7 @@ test('structured progress events drive identical dashboard state in en and tr, w
       const startRes = await fetch(origin + '/api/run', {
         method: 'POST',
         headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project: path.join(PROJECT, 'test', 'fixtures', 'native-target'), goal: 'Fix duration', mode: 'scripted', confirm: true }),
+        body: JSON.stringify({ project: path.join(PROJECT, 'test', 'fixtures', 'native-target'), goal: 'Fix the bug that makes the duration tests fail.', mode: 'scripted', confirm: true }),
       });
       assert.equal(startRes.status, 202);
       // Wait for async mock run to finish

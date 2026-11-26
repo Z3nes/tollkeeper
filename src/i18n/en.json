@@ -1727,5 +1727,16 @@
   "tui.applyToProject": "Apply to project",
   "tui.endOfPatch": "--- End of patch ---",
   "tui.queueCleared": "Queue cleared ({removed} removed{kept}).",
-  "tui.goalPrompt": "Goal> "
+  "tui.goalPrompt": "Goal> ",
+  "dryRun.provider": "scripted",
+  "dryRun.model": "demo",
+  "dryRun.effort": "n/a",
+  "html.newTask.demoGoal": "Fix the bug that makes the duration tests fail.",
+  "html.newTask.demoGoalHint": "The demo project uses a fixed scripted goal.",
+  "dashboard.demoGoalFixed": "The demo project uses a fixed scripted goal. Use the demo goal or select another project folder.",
+  "provider.codex": "Codex",
+  "provider.claude": "Claude Code",
+  "provider.antigravityGemini": "Antigravity (Gemini)",
+  "provider.antigravityClaude": "Antigravity (Claude)",
+  "provider.genericCli": "Custom CLI"
 }

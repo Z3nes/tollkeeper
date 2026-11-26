@@ -78,7 +78,7 @@ import {RUN_EFFORT,RUN_MODEL,copyRunProjectWithStandIns,createRunGrant,effective
 import type {CopyStats,DependencyPlan,ProviderFallback,RoleProviderSelection,RunOptions,RunVerification} from '../src/native/run-project.ts';
 import {installRunDependencies,prepareRunProject} from '../src/native/project-preparation.ts';
 import type {ProjectPreparation} from '../src/native/project-preparation.ts';
-import {PROGRESS_PREFIX,dependencyDiagnosticAttempts,encodeProgressEvent,formatDependencySummary,formatProgress,isProgressEvent,parseProgressLine,renderProgressOutput} from '../src/native/progress.ts';
+import {PROGRESS_PREFIX,dependencyDiagnosticAttempts,encodeProgressEvent,formatDependencySummary,formatProgress,isProgressEvent,parseProgressLine,renderProgressOutput,sanitizeDryRunProgressEvent} from '../src/native/progress.ts';
 import type {ProgressPayload} from '../src/native/progress.ts';
 import type {ImageStandIn} from '../src/native/image-stand-in.ts';
 import {agentExclusions,assertAgentVisible,excludedPathError,isAgentExcluded} from '../src/native/agent-exclude.ts';
@@ -131,7 +131,7 @@ type Verification=NonNullable<ReviewedReport['rounds'][number]['verification']>;
 type ChangedFile=Pick<Verification['accepted'][number],'path'|'kind'>;
 type DeliveredFile=ChangedFile&{delivery:string;afterSha256:string|null};
 interface RunSessionRecord {
-  role:LiveRole;provider:NativeProvider;model:string;resolvedModel?:string|null;effort:string;
+  role:LiveRole;provider:NativeProvider|'scripted';model:string;resolvedModel?:string|null;effort:string;
   toolUses?:Record<string,number>;
   hostRun?:{calls:number;totalDurationMs:number;truncatedCalls:number};
 }
@@ -173,7 +173,7 @@ interface RunWorkflow {
   claudeToolUses:Record<string,number>;
   antigravityToolUses:Record<string,number>;
   hostRun:{calls:number;totalDurationMs:number;truncatedCalls:number;records:HostRunReportRecord[]};
-  readOnlyChecks:{role:'ceo'|'reviewer';provider:NativeProvider;workspaceUnchanged:boolean}[];
+  readOnlyChecks:{role:'ceo'|'reviewer';provider:NativeProvider|'scripted';workspaceUnchanged:boolean}[];
   hostVerification:{passed:boolean;commands:Verification['commands']};
   reviewerVerdict:NonNullable<ReviewedReport['rounds'][number]['review']>['verdict'];
   diffPath:string|null;
@@ -182,7 +182,7 @@ interface RunWorkflow {
   baseline:ProjectPreparation['baseline'];
   protectedFilesTouched:string[];
   tasks:{key:string;objective:string;outcome:GrantTaskState;
-    worker:{provider:NativeProvider;model:string;effort:string};reviewer:{provider:NativeProvider;model:string;effort:string}|null;reason:string;followUpOf:string|null;
+    worker:{provider:NativeProvider|'scripted';model:string;effort:string};reviewer:{provider:NativeProvider|'scripted';model:string;effort:string}|null;reason:string;followUpOf:string|null;
     hostVerification:RunWorkflow['hostVerification'];
     reviewerVerdict:RunWorkflow['reviewerVerdict'];verificationRounds?:Verification[]}[];
   filesChanged:ChangedFile[];
@@ -280,7 +280,8 @@ async function workflow(run:string,live:boolean,signal:AbortSignal):Promise<RunW
   const emitProgress=(phase:ProgressPayload)=>{
     const elapsed=Date.now()-started;
     if(isProgressEvent(phase)){
-      process.stderr.write(encodeProgressEvent(elapsed,phase)+'\n');
+      const safePhase=live?phase:sanitizeDryRunProgressEvent(phase);
+      process.stderr.write(encodeProgressEvent(elapsed,safePhase)+'\n');
     }else{
       process.stderr.write(PROGRESS_PREFIX+formatProgress(elapsed,phase)+'\n');
     }
@@ -611,16 +612,16 @@ async function workflow(run:string,live:boolean,signal:AbortSignal):Promise<RunW
     const invoke=async(request:NativeSessionRequest)=>{
       const role:LiveRole=request.profile==='ceo'?'ceo':request.profile==='review'?'reviewer':'worker';
       const provider:NativeProvider=request.provider??modelProvider(request.model)??'codex';
-      const session:RunSessionRecord={role,provider,model:request.model,effort:request.effort};
+      const session:RunSessionRecord=live
+        ?{role,provider,model:request.model,effort:request.effort}
+        :{role,provider:'scripted',model:'demo',effort:'n/a'};
       report.sessions.push(session);
       const before=latestQuota[provider];
       try{
         const res=await runNativeSession(request);
-        if(res.resolvedModel){
+        if(res.resolvedModel&&live){
           session.resolvedModel=res.resolvedModel;
-          if(live){
-            try{recordResolvedModel(PROJECT,config,provider,request.model,res.resolvedModel);}catch{/* best-effort */}
-          }
+          try{recordResolvedModel(PROJECT,config,provider,request.model,res.resolvedModel);}catch{/* best-effort */}
         }
         if(res.toolUseCounts&&Object.keys(res.toolUseCounts).length){
           session.toolUses=res.toolUseCounts;
@@ -643,7 +644,7 @@ async function workflow(run:string,live:boolean,signal:AbortSignal):Promise<RunW
           const fresh=await quotaManager.read(scratch,AbortSignal.timeout(50000),{forceFresh:true,providers:[provider]});
           const afterSnap=fresh.find(q=>q.provider===provider);
           if(afterSnap?.status==='ok')latestQuota[provider]=afterSnap;
-          journal.add(consumptionDelta(path.basename(run)+':'+report.sessions.length,before,afterSnap,[session]));
+          journal.add(consumptionDelta(path.basename(run)+':'+report.sessions.length,before,afterSnap,[{...session,provider}]));
         }catch{report.failures.push('NATIVE_CONSUMPTION_UNAVAILABLE');}
       }
     };
@@ -764,7 +765,7 @@ async function workflow(run:string,live:boolean,signal:AbortSignal):Promise<RunW
       [...step.failures,...new Set([...(step.decision?.violations??[]),...(step.decision?.parseCode?[step.decision.parseCode]:[])])]:step.kind==='task'?step.failures:[]));
     for(const step of loop.steps){
       if(step.kind==='ceo'&&step.readOnlyUnchanged!==undefined){
-        report.readOnlyChecks.push({role:'ceo',provider:step.provider??ceoProvider,workspaceUnchanged:step.readOnlyUnchanged});
+        report.readOnlyChecks.push({role:'ceo',provider:live?(step.provider??ceoProvider):'scripted',workspaceUnchanged:step.readOnlyUnchanged});
       }
     }
     const accepted:DeliveredFile[]=[];
@@ -774,12 +775,12 @@ async function workflow(run:string,live:boolean,signal:AbortSignal):Promise<RunW
       const result=fs.existsSync(resultFile)?readJson<ReviewedReport>(resultFile):null,last=result?.rounds.at(-1);
       const verification=last?.verification,reviewerVerdict=last?.review?.verdict??null;
       const hostVerification={passed:verification?.passed===true,commands:verification?.commands??[]};
-      const wp=last?.worker.provider??modelProvider(t.task.worker.model)??'codex';
-      const wModel=last?.worker.model??t.task.worker.model;
-      const wEffort=last?.worker.effort??t.task.worker.effort;
-      const rp=t.task.review?(last?.reviewSession?.provider??modelProvider(t.task.review.model)??'codex'):null;
-      const rModel=t.task.review?(last?.reviewSession?.model??t.task.review.model):null;
-      const rEffort=t.task.review?(last?.reviewSession?.effort??t.task.review.effort):null;
+      const wp=live?(last?.worker.provider??modelProvider(t.task.worker.model)??'codex'):'scripted';
+      const wModel=live?(last?.worker.model??t.task.worker.model):'demo';
+      const wEffort=live?(last?.worker.effort??t.task.worker.effort):'n/a';
+      const rp=t.task.review?(live?(last?.reviewSession?.provider??modelProvider(t.task.review.model)??'codex'):'scripted'):null;
+      const rModel=t.task.review?(live?(last?.reviewSession?.model??t.task.review.model):'demo'):null;
+      const rEffort=t.task.review?(live?(last?.reviewSession?.effort??t.task.review.effort):'n/a'):null;
       report.tasks.push({key:t.key,objective:t.task.objective,outcome:t.state,
         worker:{provider:wp,model:wModel,effort:wEffort},
         reviewer:t.task.review?{provider:rp!,model:rModel!,effort:rEffort!}:null,
@@ -1177,10 +1178,13 @@ async function launch(live:boolean,signal:AbortSignal,root:string,options?:RunOp
       result.hostVerification.commands.flatMap(c=>output(t("cliRun.14")+c.id,c.passed,c.outputTail)):[]),
   ];
   const taskLines=report.tasks.map(tk=>{
-    const wSplit=splitModelEffortForDisplay(tk.worker.provider,tk.worker.model,tk.worker.effort);
-    const worker=`worker ${tk.worker.provider}/${wSplit.family}/${wSplit.effort}`;
-    const rSplit=tk.reviewer?splitModelEffortForDisplay(tk.reviewer.provider,tk.reviewer.model,tk.reviewer.effort):null;
-    const reviewer=tk.reviewer&&rSplit?`reviewer ${tk.reviewer.provider}/${rSplit.family}/${rSplit.effort}`:'reviewer none';
+    const fmtRole=(prefix:string,r:{provider:NativeProvider|'scripted';model:string;effort:string})=>{
+      if(r.provider==='scripted')return `${prefix} ${t('dryRun.provider')}/${t('dryRun.model')}/${t('dryRun.effort')}`;
+      const sp=splitModelEffortForDisplay(r.provider,r.model,r.effort);
+      return `${prefix} ${r.provider}/${sp.family}/${sp.effort}`;
+    };
+    const worker=fmtRole('worker',tk.worker);
+    const reviewer=tk.reviewer?fmtRole('reviewer',tk.reviewer):'reviewer none';
     const reason=tk.reason?` · reason: ${tk.reason.replace(/\s+/g,' ').trim()}`:'';
     return t("cliRun.15", { p0: tk.key, p1: tk.outcome, p2: worker, p3: reviewer, p4: reason });
   });
@@ -1194,7 +1198,7 @@ async function launch(live:boolean,signal:AbortSignal,root:string,options?:RunOp
     ?[t("cliRun.18", { p0: report.hostRun.calls, p1: (report.hostRun.totalDurationMs/1000).toFixed(1), p2: report.hostRun.truncatedCalls?t("cliRun.19", { p0: report.hostRun.truncatedCalls }):'' })]
     :[];
   const readOnlyLine=report.readOnlyChecks.length
-    ?[t("cliRun.20")+report.readOnlyChecks.map(c=>`${c.role}/${c.provider}=${c.workspaceUnchanged?t("common.yes"):t("common.no").toUpperCase()}`).join(', ')]
+    ?[t("cliRun.20")+report.readOnlyChecks.map(c=>`${c.role}/${c.provider==='scripted'?t('dryRun.provider'):c.provider}=${c.workspaceUnchanged?t("common.yes"):t("common.no").toUpperCase()}`).join(', ')]
     :[];
   const switchLines=formatProviderSwitchesSection(report.providerSwitches);
   const simSuffix=(p:NativeProvider)=>report.simulatedQuota&&Object.hasOwn(report.simulatedQuota,p)?t("overnight.3", { p0: formatPercent(report.simulatedQuota[p]) }):'';
@@ -1244,6 +1248,9 @@ async function launch(live:boolean,signal:AbortSignal,root:string,options?:RunOp
       ...(report.outcome==='escalated'&&!live&&report.code==='CEO_ESCALATION'?[t("cliRun.40")]:[]),
     ]:[]),
     t("cliRun.sessionsLine", { sessions: report.sessions.map(s=>{
+      if(s.provider==='scripted'){
+        return `${s.role}/${t('dryRun.provider')}/${t('dryRun.model')}/${t('dryRun.effort')}`;
+      }
       const sp=splitModelEffortForDisplay(s.provider,s.model,s.effort);
       return `${s.role}/${s.provider}/${sp.family}${s.resolvedModel&&s.resolvedModel!==sp.family?`(${s.resolvedModel})`:''}/${sp.effort}`;
     }).join(' → ')||t('common.none') }),

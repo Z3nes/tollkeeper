@@ -1727,5 +1727,16 @@
   "tui.applyToProject": "Projeye uygula",
   "tui.endOfPatch": "--- Yama sonu ---",
   "tui.queueCleared": "Kuyruk temizlendi ({removed} silindi{kept}).",
-  "tui.goalPrompt": "Hedef> "
+  "tui.goalPrompt": "Hedef> ",
+  "dryRun.provider": "prova",
+  "dryRun.model": "demo",
+  "dryRun.effort": "yok",
+  "html.newTask.demoGoal": "Süre testlerinin başarısız olmasına yol açan hatayı düzelt.",
+  "html.newTask.demoGoalHint": "Demo projesi sabit bir prova hedefi kullanır.",
+  "dashboard.demoGoalFixed": "Demo projesi sabit bir prova hedefi kullanır. Demo hedefini kullanın veya başka bir proje klasörü seçin.",
+  "provider.codex": "Codex",
+  "provider.claude": "Claude Code",
+  "provider.antigravityGemini": "Antigravity (Gemini)",
+  "provider.antigravityClaude": "Antigravity (Claude)",
+  "provider.genericCli": "Özel CLI"
 }

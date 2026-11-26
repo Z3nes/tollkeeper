@@ -19,13 +19,13 @@ import {
   t,
 } from '../src/i18n/index.ts';
 import { runInit } from '../src/init.ts';
-import { loadConfig, saveConfigLanguage } from '../src/config.ts';
+import { defaults, loadConfig, modelRegistry, saveConfigLanguage } from '../src/config.ts';
 import { formatDoctorReport, runNativeDoctor } from '../src/native/doctor.ts';
 import { startDashboardServer } from '../src/native/dashboard.ts';
 import { PROJECT } from '../src/config.ts';
 import { formatOvernightSummary } from '../src/native/overnight.ts';
 import { windowLabelOf } from '../src/native/quota-policy.ts';
-import { renderProgressEvent } from '../src/native/progress.ts';
+import { renderProgressEvent, sanitizeDryRunProgressEvent } from '../src/native/progress.ts';
 import type { ProgressEvent } from '../src/native/progress.ts';
 import { formatRunSummary, createStyle } from '../scripts/launcher.ts';
 
@@ -428,4 +428,75 @@ test('English-mode progress events, summaries, overnight reports, and child-job 
   } finally {
     setActiveLocale(prevLocale);
   }
+});
+
+test('dry run progress events and summaries never leak real configured provider or model IDs', () => {
+  const realModels = new Set<string>([
+    ...Object.values(defaults.models),
+    ...Object.values(modelRegistry).flat(),
+  ]);
+  const rawEvents: ProgressEvent[] = [
+    { kind: 'ceo-plan', provider: 'codex', model: defaults.models.codex, effort: 'medium' },
+    { kind: 'worker', provider: 'claude', model: defaults.models.claude, effort: 'high', task: 'fix-duration' },
+    { kind: 'reviewer', provider: 'antigravity-gemini', model: defaults.models['antigravity-gemini'], effort: 'low' },
+    { kind: 'ceo-decide', provider: 'codex', model: defaults.models.codex, effort: 'medium' },
+  ];
+  for (const locale of ['en', 'tr'] as const) {
+    setActiveLocale(locale);
+    for (const ev of rawEvents) {
+      const sanitized = sanitizeDryRunProgressEvent(ev);
+      assert.equal(sanitized.provider, 'scripted');
+      assert.equal(sanitized.model, 'demo');
+      assert.equal(sanitized.effort, 'n/a');
+      const rendered = renderProgressEvent(sanitized, locale);
+      for (const m of realModels) {
+        assert.equal(rendered.includes(m), false, `dry-run progress event (${locale}) leaked real model "${m}": ${rendered}`);
+      }
+      assert.match(rendered, locale === 'en' ? /scripted\/demo\/n\/a/ : /prova\/demo\/yok/);
+    }
+
+    const drySummary = formatRunSummary({
+      runId: '2026-11-26T01-00-00-000Z-dry001',
+      runDir: 'runs/native/2026-11-26T01-00-00-000Z-dry001',
+      timestamp: '2026-11-26T01:00:00.000Z',
+      projectLabel: 'native-target',
+      goalPreview: 'Fix the bug that makes the duration tests fail.',
+      outcome: 'completed',
+      mode: 'scripted',
+      durationMs: 12_000,
+      hasPatch: true,
+      applied: false,
+      report: {
+        outcome: 'completed',
+        code: 'GRANT_COMPLETED',
+        mode: 'scripted',
+        passed: true,
+        durationMs: 12_000,
+        projectPath: 'test\\fixtures\\native-target',
+        goal: 'Fix the bug that makes the duration tests fail.',
+        sessions: [
+          { role: 'ceo', model: defaults.models.codex, effort: 'low' },
+          { role: 'worker', model: defaults.models.claude, effort: 'medium' },
+          { role: 'reviewer', model: defaults.models['antigravity-gemini'], effort: 'low' },
+        ],
+        hostVerification: { passed: true, commands: [{ id: 'test', passed: true, exitCode: 0, failure: null }] },
+        baseline: null,
+        dependency: null,
+        reviewerVerdict: 'approve',
+        filesChanged: [{ path: 'src/duration.mjs', kind: 'modify' }],
+        diffPath: 'runs/native/2026-11-26T01-00-00-000Z-dry001/delivery.patch',
+        quota: { before: null, after: null },
+        quotas: { codex: { before: null, after: null }, claude: { before: null, after: null } },
+        quotaMode: null,
+        resumeAfter: null,
+        failures: [],
+        quotaRefusals: [],
+      },
+    }, createStyle(false));
+    for (const m of realModels) {
+      assert.equal(drySummary.includes(m), false, `dry-run summary (${locale}) leaked real model "${m}": ${drySummary}`);
+    }
+    assert.match(drySummary, locale === 'en' ? /ceo\/scripted\/demo\/n\/a/ : /ceo\/prova\/demo\/yok/);
+  }
+  setActiveLocale('en');
 });

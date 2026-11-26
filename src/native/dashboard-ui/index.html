@@ -127,6 +127,7 @@
       color: var(--text); font: inherit;
     }
     textarea { min-height: 92px; resize: vertical; font-family: var(--sans); }
+    textarea[readonly] { opacity: 0.78; cursor: not-allowed; }
     input:focus, textarea:focus, select:focus {
       outline: none; border-color: var(--accent);
     }
@@ -342,6 +343,7 @@
           <div class="field">
             <label class="field-label" for="nt-goal" data-i18n="html.newTask.goalLabel">Goal</label>
             <textarea id="nt-goal" placeholder="Describe the change or fix to implement…" data-i18n-placeholder="html.newTask.goalPlaceholder"></textarea>
+            <div id="nt-goal-hint" class="hint" hidden data-i18n="html.newTask.demoGoalHint">The demo project uses a fixed scripted goal.</div>
           </div>
 
           <div id="nt-role-providers" class="grid-3">
@@ -351,10 +353,10 @@
                 <label class="field-label" for="nt-ceo" data-i18n="html.common.provider">Provider</label>
                 <select id="nt-ceo">
                   <option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option>
-                  <option value="codex">codex</option>
-                  <option value="claude">claude</option>
-                  <option value="antigravity-claude">antigravity-claude</option>
-                  <option value="antigravity-gemini">antigravity-gemini</option>
+                  <option value="codex" data-i18n="provider.codex">Codex</option>
+                  <option value="claude" data-i18n="provider.claude">Claude Code</option>
+                  <option value="antigravity-claude" data-i18n="provider.antigravityClaude">Antigravity (Claude)</option>
+                  <option value="antigravity-gemini" data-i18n="provider.antigravityGemini">Antigravity (Gemini)</option>
                 </select>
               </div>
               <div class="field" style="margin-bottom:8px;">
@@ -372,10 +374,10 @@
                 <label class="field-label" for="nt-worker" data-i18n="html.common.provider">Provider</label>
                 <select id="nt-worker">
                   <option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option>
-                  <option value="codex">codex</option>
-                  <option value="claude">claude</option>
-                  <option value="antigravity-claude">antigravity-claude</option>
-                  <option value="antigravity-gemini">antigravity-gemini</option>
+                  <option value="codex" data-i18n="provider.codex">Codex</option>
+                  <option value="claude" data-i18n="provider.claude">Claude Code</option>
+                  <option value="antigravity-claude" data-i18n="provider.antigravityClaude">Antigravity (Claude)</option>
+                  <option value="antigravity-gemini" data-i18n="provider.antigravityGemini">Antigravity (Gemini)</option>
                 </select>
               </div>
               <div class="field" style="margin-bottom:8px;">
@@ -393,10 +395,10 @@
                 <label class="field-label" for="nt-reviewer" data-i18n="html.common.provider">Provider</label>
                 <select id="nt-reviewer">
                   <option value="auto" selected data-i18n="html.common.auto" data-i18n-title="html.common.autoTooltip" title="Tollkeeper picks the best available option">auto</option>
-                  <option value="codex">codex</option>
-                  <option value="claude">claude</option>
-                  <option value="antigravity-claude">antigravity-claude</option>
-                  <option value="antigravity-gemini">antigravity-gemini</option>
+                  <option value="codex" data-i18n="provider.codex">Codex</option>
+                  <option value="claude" data-i18n="provider.claude">Claude Code</option>
+                  <option value="antigravity-claude" data-i18n="provider.antigravityClaude">Antigravity (Claude)</option>
+                  <option value="antigravity-gemini" data-i18n="provider.antigravityGemini">Antigravity (Gemini)</option>
                 </select>
               </div>
               <div class="field" style="margin-bottom:8px;">
@@ -457,7 +459,7 @@
           <h2 data-i18n="html.liveRun.title">Live run</h2>
           <div class="btn-row">
             <button id="btn-open-live-detail" class="btn btn-primary" style="display:none;" data-i18n="html.liveRun.openDetail">Open run details</button>
-            <button id="btn-cancel-run" class="btn btn-danger" disabled data-i18n="html.liveRun.cancelRun">Stop run</button>
+            <button id="btn-cancel-run" class="btn btn-danger" style="display:none;" disabled data-i18n="html.liveRun.cancelRun">Stop run</button>
           </div>
         </div>
         <div id="live-empty" class="card empty" data-i18n="html.liveRun.empty">No active run yet. You can start a run from the "New task" or "Queue" tab.</div>
@@ -692,10 +694,10 @@
             <h3 style="margin:0;" data-i18n="html.updates.modelsTitle">Discovered and user-added models</h3>
             <select id="upd-models-filter" style="width:220px;">
               <option value="all" selected data-i18n="html.updates.allProviders">All providers</option>
-              <option value="codex">codex</option>
-              <option value="claude">claude</option>
-              <option value="antigravity-claude">antigravity-claude</option>
-              <option value="antigravity-gemini">antigravity-gemini</option>
+              <option value="codex" data-i18n="provider.codex">Codex</option>
+              <option value="claude" data-i18n="provider.claude">Claude Code</option>
+              <option value="antigravity-claude" data-i18n="provider.antigravityClaude">Antigravity (Claude)</option>
+              <option value="antigravity-gemini" data-i18n="provider.antigravityGemini">Antigravity (Gemini)</option>
             </select>
           </div>
           <div id="upd-models-wrap"><div class="empty" data-i18n="html.common.loading">Loading…</div></div>
@@ -707,10 +709,10 @@
             <div class="field">
               <label class="field-label" for="add-model-provider" data-i18n="html.common.provider">Provider</label>
               <select id="add-model-provider">
-                <option value="codex">codex</option>
-                <option value="claude">claude</option>
-                <option value="antigravity-claude">antigravity-claude</option>
-                <option value="antigravity-gemini">antigravity-gemini</option>
+                <option value="codex" data-i18n="provider.codex">Codex</option>
+                <option value="claude" data-i18n="provider.claude">Claude Code</option>
+                <option value="antigravity-claude" data-i18n="provider.antigravityClaude">Antigravity (Claude)</option>
+                <option value="antigravity-gemini" data-i18n="provider.antigravityGemini">Antigravity (Gemini)</option>
               </select>
             </div>
             <div class="field">

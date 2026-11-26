@@ -1329,6 +1329,16 @@ export async function startDashboardServer(deps:DashboardDeps={}):Promise<Dashbo
         if(modeRaw!=='baseline-only'&&!goal){
           throw new SafeError('USAGE',t("errors.USAGE.7"));
         }
+        const demoFixturePath=path.resolve(projectRoot,'test','fixtures','native-target').toLowerCase();
+        if(modeRaw==='scripted'&&path.resolve(valid.path).toLowerCase()===demoFixturePath){
+          const allowedGoals=[
+            t('html.newTask.demoGoal',{},'en').trim(),
+            t('html.newTask.demoGoal',{},'tr').trim(),
+          ];
+          if(!allowedGoals.includes(goal)){
+            throw new SafeError('DEMO_GOAL_FIXED',t('dashboard.demoGoalFixed'));
+          }
+        }
         const ceo=parseRoleChoice(body.ceo,'ceo');
         const worker=parseRoleChoice(body.worker,'worker');
         const reviewer=parseRoleChoice(body.reviewer,'reviewer');

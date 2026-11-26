@@ -54,8 +54,19 @@ export function formatProgress(elapsedMs: number, phase: string): string {
   return `${formatElapsed(elapsedMs)} ${phase}`;
 }
 
+export function sanitizeDryRunProgressEvent(event: ProgressEvent): ProgressEvent {
+  if (event.kind === 'ceo-plan' || event.kind === 'ceo-decide' || event.kind === 'worker' || event.kind === 'reviewer') {
+    return { ...event, provider: 'scripted', model: 'demo', effort: 'n/a' };
+  }
+  return event;
+}
+
 export function renderProgressEvent(event: ProgressEvent, locale?: SupportedLocale): string {
-  const target = [event.provider, event.model, event.effort].filter(Boolean).join('/');
+  const isDry = event.provider === 'scripted';
+  const providerLabel = isDry ? t('dryRun.provider', {}, locale) : event.provider;
+  const modelLabel = isDry ? t('dryRun.model', {}, locale) : event.model;
+  const effortLabel = isDry ? t('dryRun.effort', {}, locale) : event.effort;
+  const target = [providerLabel, modelLabel, effortLabel].filter(Boolean).join('/');
   switch (event.kind) {
     case 'ceo-plan':
       return t('progress.event.ceoPlan', { target }, locale);

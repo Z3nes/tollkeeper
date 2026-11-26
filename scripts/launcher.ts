@@ -652,6 +652,9 @@ export function formatRunSummary(entry: RunEntry, style: Style = createStyle(fal
     r.sessions.length > 0
       ? r.sessions.map(s => {
         const prov = (s as {provider?: string}).provider;
+        if (r.mode === 'scripted' || prov === 'scripted') {
+          return `${s.role}/${t('dryRun.provider')}/${t('dryRun.model')}/${t('dryRun.effort')}`;
+        }
         const sp = splitModelEffortForDisplay(prov ?? (s.model.startsWith('gemini-') ? 'antigravity-gemini' : s.model.startsWith('claude-') || s.model.startsWith('gpt-oss-') ? 'antigravity-claude' : ''), s.model, s.effort);
         return prov ? `${s.role}/${prov}/${sp.family}/${sp.effort}` : `${s.role}/${sp.family}/${sp.effort}`;
       }).join(' → ')

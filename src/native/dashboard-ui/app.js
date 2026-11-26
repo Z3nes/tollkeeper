@@ -45,6 +45,9 @@ function applyI18nCatalog() {
   if (sel && I18N_STATE.setting) {
     sel.value = I18N_STATE.setting;
   }
+  if (typeof syncDemoGoalLock === 'function') {
+    syncDemoGoalLock();
+  }
 }
 
 async function loadI18nCatalog() {
@@ -140,6 +143,17 @@ function modeLabel(mode) {
   if (mode === 'scripted') return tr("ui.modeScripted", "dry run");
   if (mode === 'overnight') return tr("ui.modeOvernight", "overnight");
   return mode || '-';
+}
+
+function providerDisplayName(id) {
+  if (!id || id === '-') return '-';
+  if (id === 'codex') return tr('provider.codex', 'Codex');
+  if (id === 'claude') return tr('provider.claude', 'Claude Code');
+  if (id === 'antigravity-gemini') return tr('provider.antigravityGemini', 'Antigravity (Gemini)');
+  if (id === 'antigravity-claude') return tr('provider.antigravityClaude', 'Antigravity (Claude)');
+  if (id === 'generic-cli') return tr('provider.genericCli', 'Custom CLI');
+  if (id === 'scripted') return tr('dryRun.provider', 'scripted');
+  return id;
 }
 
 let toastTimer = null;
@@ -344,6 +358,26 @@ for (const role of ['ceo', 'worker', 'reviewer']) {
   });
 }
 
+function isDemoProjectPath(raw) {
+  const norm = String(raw || '').trim().replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
+  return norm === 'test/fixtures/native-target' || norm.endsWith('/test/fixtures/native-target');
+}
+
+function syncDemoGoalLock() {
+  const projEl = $('nt-project');
+  const goalEl = $('nt-goal');
+  const hintEl = $('nt-goal-hint');
+  if (!projEl || !goalEl) return;
+  if (isDemoProjectPath(projEl.value)) {
+    goalEl.value = tr('html.newTask.demoGoal', 'Fix the bug that makes the duration tests fail.');
+    goalEl.readOnly = true;
+    if (hintEl) hintEl.hidden = false;
+  } else {
+    goalEl.readOnly = false;
+    if (hintEl) hintEl.hidden = true;
+  }
+}
+
 function renderRecentChips(projects, fixtureHint) {
   const wrap = $('nt-recent-chips');
   const list = [...(projects || [])];
@@ -366,6 +400,7 @@ function renderRecentChips(projects, fixtureHint) {
     }
     btn.addEventListener('click', () => {
       $('nt-project').value = p;
+      syncDemoGoalLock();
       validateProjectInput();
     });
     if (isDemo) {
@@ -415,10 +450,14 @@ async function validateProjectInput() {
 }
 
 $('nt-project').addEventListener('input', () => {
+  syncDemoGoalLock();
   clearTimeout(projectValidateTimer);
   projectValidateTimer = setTimeout(validateProjectInput, 260);
 });
-$('nt-project').addEventListener('blur', validateProjectInput);
+$('nt-project').addEventListener('blur', () => {
+  syncDemoGoalLock();
+  validateProjectInput();
+});
 
 function collectTaskForm() {
   const roleModels = {};
@@ -603,17 +642,20 @@ function renderLiveRun(run) {
     navBadge.className = 'nav-badge';
     $('live-empty').style.display = 'block';
     $('live-content').style.display = 'none';
+    $('btn-cancel-run').style.display = 'none';
     $('btn-cancel-run').disabled = true;
     $('btn-open-live-detail').style.display = 'none';
     clearInterval(elapsedTimer);
     return;
   }
 
-  const running = run.status === 'running';
+  const terminalStatuses = new Set(['completed', 'completed_without_ceo_review', 'completed_by_finisher', 'escalated', 'failed', 'cancelled', 'interrupted']);
+  const running = run.status === 'running' && !terminalStatuses.has(run.status);
   navBadge.textContent = running ? tr("ui.28") : run.status;
   navBadge.className = running ? 'nav-badge running' : 'nav-badge';
   $('live-empty').style.display = 'none';
   $('live-content').style.display = 'block';
+  $('btn-cancel-run').style.display = running ? 'inline-block' : 'none';
   $('btn-cancel-run').disabled = !running;
 
   const badge = $('live-status-badge');
@@ -621,10 +663,17 @@ function renderLiveRun(run) {
   badge.className = `badge ${outcomeBadgeClass(run.status)}`;
   $('live-mode-label').textContent = `${run.kind === 'overnight' ? tr("ui.29") : tr("ui.30")} · ${tr("ui.modePrefix", "mode")}: ${modeLabel(run.mode)}${run.ue5BuildMode === 'host-build' ? ' · host-build' : run.ue5HostBuild ? tr("ui.31") : ''}${run.outcomeCode ? ` · ${run.outcomeCode}` : ''}`;
 
+  const isDry = run.mode === 'scripted' || run.currentProvider === 'scripted';
   $('live-role').textContent = run.currentRole || '-';
-  $('live-provider').textContent = run.currentProvider || '-';
-  $('live-model').textContent = run.currentModel || '-';
-  $('live-effort').textContent = run.currentEffort || '-';
+  $('live-provider').textContent = isDry && run.currentProvider && run.currentProvider !== 'host'
+    ? tr('dryRun.provider', 'scripted')
+    : providerDisplayName(run.currentProvider);
+  $('live-model').textContent = isDry && run.currentModel && run.currentModel !== '-'
+    ? tr('dryRun.model', 'demo')
+    : (run.currentModel || '-');
+  $('live-effort').textContent = isDry && run.currentEffort && run.currentEffort !== '-'
+    ? tr('dryRun.effort', 'n/a')
+    : (run.currentEffort || '-');
   $('live-project').textContent = run.project || '-';
   $('live-goal').textContent = run.goal || '-';
 
@@ -634,7 +683,7 @@ function renderLiveRun(run) {
   if (run.providerSwitches && run.providerSwitches.length) {
     swCard.style.display = 'block';
     swList.innerHTML = run.providerSwitches.map((s) =>
-      `<li><strong>${esc(s.role)}</strong>: ${esc(s.from)} → ${esc(s.to)} <span class="badge badge-warn">${esc(s.code)}</span> ${s.reason ? `<span class="muted">· ${esc(s.reason)}</span>` : ''}</li>`
+      `<li><strong>${esc(s.role)}</strong>: ${esc(providerDisplayName(s.from))} → ${esc(providerDisplayName(s.to))} <span class="badge badge-warn">${esc(s.code)}</span> ${s.reason ? `<span class="muted">· ${esc(s.reason)}</span>` : ''}</li>`
     ).join('');
   } else {
     swCard.style.display = 'none';
